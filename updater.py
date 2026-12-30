@@ -3,6 +3,7 @@
 
 import json
 import os
+import platform
 import plistlib
 import re
 import shlex
@@ -61,6 +62,64 @@ def _url_exists(url: str, timeout=6) -> bool:
         return False
 
 
+def _current_arch() -> str:
+    machine = platform.machine().lower()
+    if machine in ("arm64", "aarch64"):
+        return "arm64"
+    return "x86_64"
+
+
+def _select_dmg_asset(assets: list) -> str:
+    """Pick the DMG matching this Mac's CPU architecture (arm64 vs x86_64)."""
+    arch = _current_arch()
+    arm_tokens = ("arm64", "aarch64", "apple-silicon", "applesilicon")
+    x64_tokens = ("x86_64", "x64", "intel", "amd64")
+    universal_tokens = ("universal",)
+
+    preferred = []
+    neutral = []
+    for asset in assets or []:
+        raw_name = str(asset.get("name") or "")
+        name = raw_name.lower()
+        url = str(asset.get("browser_download_url") or "")
+        if not name.endswith(".dmg") or not url:
+            continue
+        is_arm = any(t in name for t in arm_tokens)
+        is_x64 = any(t in name for t in x64_tokens)
+        is_uni = any(t in name for t in universal_tokens)
+
+        if is_uni or (arch == "arm64" and is_arm) or (arch == "x86_64" and is_x64):
+            preferred.append(url)
+        elif not is_arm and not is_x64:
+            neutral.append(url)
+        # Skip assets explicitly built only for the opposite CPU architecture.
+
+    if preferred:
+        return preferred[0]
+    if neutral:
+        return neutral[0]
+    return ""
+
+
+def _verify_app_arch(app_path: str) -> None:
+    """Ensure the downloaded app binary supports this Mac's architecture."""
+    binary = os.path.join(app_path, "Contents", "MacOS", "POS 80C")
+    if not os.path.exists(binary):
+        raise RuntimeError("POS 80C executable not found inside the downloaded app bundle.")
+    try:
+        out = subprocess.check_output(["lipo", "-archs", binary], text=True, timeout=15).strip()
+        archs = out.split()
+    except Exception:
+        return
+    if not archs:
+        return
+    machine = _current_arch()
+    if machine not in archs:
+        raise RuntimeError(
+            f"Downloaded update is built for {', '.join(archs)}, which is not supported on this {machine} Mac."
+        )
+
+
 def check_update(repo: str = None) -> dict:
     repo = (repo or get_update_repo()).strip().strip("/")
     try:
@@ -93,14 +152,9 @@ def check_update(repo: str = None) -> dict:
     latest = tag.lstrip("vV") or "0.0.0"
     notes = str(data.get("body") or "").strip()
     page_url = str(data.get("html_url") or f"https://github.com/{repo}/releases/latest")
-    download_url = ""
-    for asset in data.get("assets") or []:
-        name = str(asset.get("name") or "").lower()
-        if name.endswith(".dmg"):
-            download_url = str(asset.get("browser_download_url") or "")
-            break
+    download_url = _select_dmg_asset(data.get("assets") or [])
 
-    # Fallback: if no DMG was attached to the GitHub Release, use POS 80C.dmg committed at the release tag
+    # Fallback: if no compatible DMG was attached to the GitHub Release, use POS 80C.dmg committed at the release tag
     if not download_url and tag:
         fallback_url = f"https://raw.githubusercontent.com/{repo}/{urllib.parse.quote(tag, safe='')}/POS%2080C.dmg"
         if _url_exists(fallback_url):
@@ -171,6 +225,7 @@ def apply_update(download_url: str) -> dict:
             src_app = os.path.join(mount, "POS 80C.app")
             if not os.path.isdir(src_app):
                 raise RuntimeError("POS 80C.app not found inside the downloaded DMG.")
+            _verify_app_arch(src_app)
             if os.path.exists(new_app):
                 shutil.rmtree(new_app)
             shutil.copytree(src_app, new_app, symlinks=True)

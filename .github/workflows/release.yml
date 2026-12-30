@@ -24,7 +24,7 @@ on:
         required: false
         type: string
       force:
-        description: "Rebuild and overwrite the release asset if the tag/release already exists"
+        description: "Rebuild and overwrite the release assets if the tag/release already exists"
         required: false
         type: boolean
         default: false
@@ -37,8 +37,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: macos-latest
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      should_build: ${{ steps.meta.outputs.should_build }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -79,39 +83,51 @@ jobs:
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             echo "Force rebuild enabled for $TAG"
           elif gh release view "$TAG" >/dev/null 2>&1; then
-            # On tag push, still upload DMG if the release has no .dmg asset yet
-            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-              HAS_DMG=$(gh release view "$TAG" --json assets --jq '[.assets[].name | ascii_downcase | endswith(".dmg")] | any')
-              if [ "$HAS_DMG" = "true" ]; then
-                echo "should_build=false" >> "$GITHUB_OUTPUT"
-                echo "Release $TAG already exists with a DMG asset. Skipping."
-              else
-                echo "should_build=true" >> "$GITHUB_OUTPUT"
-                echo "Release $TAG exists without a DMG asset. Building and attaching."
-              fi
-            else
+            HAS_ARM=$(gh release view "$TAG" --json assets --jq '[.assets[].name | ascii_downcase | contains("arm64")] | any')
+            HAS_X64=$(gh release view "$TAG" --json assets --jq '[.assets[].name | ascii_downcase | contains("x86_64")] | any')
+            if [ "$HAS_ARM" = "true" ] && [ "$HAS_X64" = "true" ]; then
               echo "should_build=false" >> "$GITHUB_OUTPUT"
-              echo "Release $TAG already exists. Bump CURRENT_VERSION in updater.py to create a new release."
+              echo "Release $TAG already exists with both arm64 and x86_64 DMGs. Skipping."
+            else
+              echo "should_build=true" >> "$GITHUB_OUTPUT"
+              echo "Release $TAG is missing one or both architecture DMGs. Building and uploading."
             fi
           else
             echo "should_build=true" >> "$GITHUB_OUTPUT"
-            echo "New version detected: $TAG. Building and releasing."
+            echo "New version detected: $TAG. Building arm64 and x86_64 releases."
           fi
 
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-latest
+            dmg_name: POS-80C-arm64.dmg
+          - arch: x86_64
+            runner: macos-15-intel
+            dmg_name: POS-80C-x86_64.dmg
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Set up Python
-        if: steps.meta.outputs.should_build == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Sync CURRENT_VERSION in updater.py
-        if: steps.meta.outputs.should_build == 'true'
+      - name: Sync version in updater.py and POS 80C.spec
         env:
-          TARGET_VERSION: ${{ steps.meta.outputs.version }}
+          TARGET_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           python3 -c '
-          import os, pathlib, re
+          import os, pathlib, platform, re
           ver = os.environ["TARGET_VERSION"]
+
           p = pathlib.Path("updater.py")
           text = p.read_text(encoding="utf-8")
           new_text, count = re.subn(
@@ -123,40 +139,68 @@ jobs:
           if count != 1:
               raise SystemExit("Failed to update CURRENT_VERSION in updater.py")
           p.write_text(new_text, encoding="utf-8")
-          print(f"Building with CURRENT_VERSION={ver}")
+
+          spec = pathlib.Path("POS 80C.spec")
+          stext = spec.read_text(encoding="utf-8")
+          for key in ("CFBundleShortVersionString", "CFBundleVersion"):
+              stext = re.sub(
+                  rf"""(\x27{key}\x27:\s*\x27)([^\x27]+)(\x27)""",
+                  rf"\g<1>{ver}\g<3>",
+                  stext,
+                  count=1,
+              )
+          spec.write_text(stext, encoding="utf-8")
+          print(f"Building {ver} on {platform.machine()}")
           '
 
       - name: Install dependencies
-        if: steps.meta.outputs.should_build == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Build POS 80C.app
-        if: steps.meta.outputs.should_build == 'true'
-        run: pyinstaller --noconfirm --clean "POS 80C.spec"
+        run: |
+          pyinstaller --noconfirm --clean "POS 80C.spec"
+          file "dist/POS 80C.app/Contents/MacOS/POS 80C"
 
-      - name: Package POS 80C.dmg
-        if: steps.meta.outputs.should_build == 'true'
+      - name: Package DMG
+        env:
+          DMG_NAME: ${{ matrix.dmg_name }}
         run: |
           STAGE=$(mktemp -d)
           cp -R "dist/POS 80C.app" "$STAGE/"
           ln -s /Applications "$STAGE/Applications"
-          hdiutil create -volname "POS 80C" -srcfolder "$STAGE" -ov -format UDZO "POS 80C.dmg"
+          hdiutil create -volname "POS 80C" -srcfolder "$STAGE" -ov -format UDZO "$DMG_NAME"
           rm -rf "$STAGE"
-          ls -lh "POS 80C.dmg"
+          ls -lh "$DMG_NAME"
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dmg-${{ matrix.arch }}
+          path: ${{ matrix.dmg_name }}
+
+  release:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built DMGs
+        uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: release-assets
 
       - name: Create or update GitHub Release
-        if: steps.meta.outputs.should_build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
+          ls -lh release-assets
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "POS 80C.dmg" --clobber
+            gh release upload "$TAG" release-assets/*.dmg --clobber
           else
-            gh release create "$TAG" "POS 80C.dmg" \
+            gh release create "$TAG" release-assets/*.dmg \
               --target "$GITHUB_SHA" \
               --title "POS 80C ${TAG}" \
               --generate-notes
