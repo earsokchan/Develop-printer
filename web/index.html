@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POS 80C</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="brand-icon" src="/logo.png" alt="POS 80C">
+      <div>
+        <div class="brand-name">POS 80C</div>
+        <div class="brand-sub">macOS Printer Utility</div>
+      </div>
+    </div>
+    <div class="nav-label">Workspace</div>
+    <button class="nav active" data-view="setup"><span class="ico">⚙</span> Printer Setup</button>
+    <button class="nav" data-view="driver"><span class="ico">⬇</span> Install Driver</button>
+    <button class="nav" data-view="print"><span class="ico">🖨</span> Print / Test</button>
+    <div class="sidebar-foot">
+      <div class="txt"><span class="status-dot"></span><span id="sideStatus">Ready</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="viewTitle">Printer Setup</h1>
+        <p id="viewSub">Configure how your Mac connects to the POS-80C printer</p>
+      </div>
+      <span class="badge" id="modeBadge">● USB</span>
+    </div>
+
+    <!-- SETUP VIEW -->
+    <section class="view active" id="view-setup">
+      <div class="card">
+        <div class="card-head">
+          <h2>Connection Mode</h2>
+          <p>USB is selected by default, matching the original POS printer driver</p>
+        </div>
+        <div class="segmented" id="modeSegment">
+          <button class="seg selected" data-mode="usb"><span class="seg-ico">🔌</span>USB</button>
+          <button class="seg" data-mode="network"><span class="seg-ico">🌐</span>Network</button>
+          <button class="seg" data-mode="serial"><span class="seg-ico">🔗</span>Serial</button>
+          <button class="seg" data-mode="cups"><span class="seg-ico">🖨</span>CUPS</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 id="panelTitle">USB Port</h2>
+          <p id="panelSub">Ports appear as USB1, USB2... or USBxx when no USB printer is connected</p>
+        </div>
+
+        <!-- USB PANEL -->
+        <div class="panel active" id="panel-usb">
+          <div class="grid">
+            <div class="field full">
+              <label for="usbPort">USB Port</label>
+              <div class="input-row">
+                <select id="usbPort"></select>
+                <button class="btn small" id="refreshUsb">Refresh</button>
+              </div>
+              <div class="device-pill" id="usbDevicePill"><span class="dot"></span><span id="usbDeviceName">No USB printer detected</span></div>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <div class="grid">
+            <div class="field"><label for="usbVid">Vendor ID (hex)</label><input id="usbVid" placeholder="e.g. 0x0416"></div>
+            <div class="field"><label for="usbPid">Product ID (hex)</label><input id="usbPid" placeholder="e.g. 0x5011"></div>
+            <div class="field"><label for="usbOutEp">Out EP (hex)</label><input id="usbOutEp" value="0x03"></div>
+            <div class="field"><label for="usbInEp">In EP (hex)</label><input id="usbInEp" value="0x81"></div>
+            <div class="field full"><span class="hint">Direct USB ESC/POS requires libusb: <code>brew install libusb</code></span></div>
+          </div>
+        </div>
+
+        <!-- NETWORK PANEL -->
+        <div class="panel" id="panel-network">
+          <div class="grid">
+            <div class="field"><label for="netIp">Printer IP</label><input id="netIp" placeholder="192.168.1.100"></div>
+            <div class="field"><label for="netPort">Port</label><input id="netPort" value="9100"></div>
+            <div class="field full"><span class="hint">POS80C LAN / Wi-Fi printers usually listen on port 9100.</span></div>
+          </div>
+        </div>
+
+        <!-- SERIAL PANEL -->
+        <div class="panel" id="panel-serial">
+          <div class="grid">
+            <div class="field full">
+              <label for="serialPort">Serial Port</label>
+              <div class="input-row">
+                <select id="serialPort"></select>
+                <button class="btn small" id="refreshSerial">Refresh</button>
+              </div>
+            </div>
+            <div class="field"><label for="serialBaud">Baudrate</label>
+              <select id="serialBaud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- CUPS PANEL -->
+        <div class="panel" id="panel-cups">
+          <div class="grid">
+            <div class="field full">
+              <label for="cupsPrinter">Printer Name</label>
+              <div class="input-row">
+                <select id="cupsPrinter"></select>
+                <button class="btn small" id="refreshCups">Refresh</button>
+              </div>
+              <span class="hint">Printers added in System Settings → Printers &amp; Scanners</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Paper Format</h2></div>
+        <div class="grid">
+          <div class="field"><label for="paperWidth">Paper Width (mm)</label>
+            <select id="paperWidth"><option value="80">80 mm</option><option value="58">58 mm</option></select>
+          </div>
+          <div class="field"><label for="charsPerLine">Chars per Line</label><input id="charsPerLine" value="48"></div>
+        </div>
+        <div class="divider"></div>
+        <div class="btn-row">
+          <button class="btn primary" id="saveConfig">Save Config</button>
+          <button class="btn" id="testConnection">Test Connection</button>
+          <button class="btn ghost" id="openFolder">Open Config Folder</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DRIVER INSTALLER VIEW -->
+    <section class="view" id="view-driver">
+      <div class="card">
+        <div class="card-head">
+          <h2>Install POS 80C macOS Driver</h2>
+          <p>Installs the CUPS printer queue, Xprinter PPD, raster filter and USB/Network backend — like the Windows POS driver EXE</p>
+        </div>
+        <div class="status-grid" id="driverStatus">
+          <div class="stat"><span class="stat-label">Printer Queue</span><span class="stat-value" id="statInstalled">Checking...</span></div>
+          <div class="stat"><span class="stat-label">Device URI</span><span class="stat-value" id="statUri">—</span></div>
+          <div class="stat"><span class="stat-label">PPD Driver</span><span class="stat-value" id="statPpd">—</span></div>
+          <div class="stat"><span class="stat-label">Raster Filter</span><span class="stat-value" id="statFilter">—</span></div>
+          <div class="stat"><span class="stat-label">USB/Net Backend</span><span class="stat-value" id="statBackend">—</span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="btn-row">
+          <button class="btn primary" id="installDriver">Install Driver</button>
+          <button class="btn" id="refreshDriver">Refresh Status</button>
+          <button class="btn" id="openSystemPrinters">System Printers</button>
+          <button class="btn ghost" id="uninstallDriver">Uninstall</button>
+        </div>
+        <p class="hint" style="margin-top:14px">Installing asks for your macOS administrator password. After install, <b>POS 80C</b> appears in System Settings → Printers &amp; Scanners and any Mac app can print to it using the selected USB port or network IP.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Available CUPS Printers</h2></div>
+        <div id="cupsList" class="chip-list"></div>
+      </div>
+    </section>
+
+    <!-- PRINT VIEW -->
+    <section class="view" id="view-print">
+      <div class="card">
+        <div class="card-head"><h2>Quick Actions</h2></div>
+        <div class="btn-row">
+          <button class="btn primary" id="printTest">Print Test Page</button>
+          <button class="btn" id="cutPaper">Cut Paper</button>
+          <button class="btn" id="openDrawer">Open Cash Drawer</button>
+          <button class="btn" id="printImage">Print Image...</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Print Custom Text</h2><p>Edit the receipt content below and send it to the printer</p></div>
+        <textarea class="receipt" id="receiptText">TSD Solution
+POS80C Printer Test
+------------------------------
+Item A                 100.00
+Item B                  50.00
+------------------------------
+TOTAL                  150.00
+
+Thank you!</textarea>
+        <div class="checks">
+          <label><input type="checkbox" id="cutAfter" checked> Cut paper after print</label>
+          <label><input type="checkbox" id="drawerAfter"> Open cash drawer before cut</label>
+        </div>
+        <div class="btn-row"><button class="btn primary" id="sendPrint">Send to Printer</button></div>
+      </div>
+    </section>
+
+    <div class="card">
+      <div class="card-head"><h2>Activity Log</h2></div>
+      <div class="log" id="logBox"></div>
+    </div>
+  </main>
+</div>
+
+<input type="file" id="imageFile" accept="image/*" style="display:none">
+<div class="toast-wrap" id="toasts"></div>
+<script src="/app.js"></script>
+</body>
+</html>
