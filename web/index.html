@@ -9,242 +9,531 @@
 </head>
 <body>
 <div class="app">
+  <!-- Sidebar -->
   <aside class="sidebar">
     <div class="brand">
       <img class="brand-icon" src="/logo.png" alt="POS 80C">
-      <div>
-        <div class="brand-name">POS 80C</div>
-        <div class="brand-sub">macOS Printer Utility</div>
+      <div class="brand-meta">
+        <div class="brand-title-row">
+          <span class="brand-name">POS 80C</span>
+          <span class="ver-pill" id="sidebarVersion">v1.0.6</span>
+        </div>
+        <div class="brand-sub">Thermal Printer Utility</div>
       </div>
     </div>
-    <div class="nav-label">Workspace</div>
-    <button class="nav active" data-view="setup"><span class="ico">⚙</span> Printer Setup</button>
-    <button class="nav" data-view="driver"><span class="ico">⬇</span> Install Driver</button>
-    <button class="nav" data-view="print"><span class="ico">🖨</span> Print / Test</button>
-    <button class="nav" data-view="updates"><span class="ico">⬆</span> Updates <span class="nav-dot" id="updateDot"></span></button>
+
+    <div class="nav-group">
+      <div class="nav-label">Workspace</div>
+      <button class="nav active" data-view="setup" type="button">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74-.02-1.25.4-1.51 1Z"/></svg>
+        <span>Printer Setup</span>
+      </button>
+      <button class="nav" data-view="driver" type="button">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Driver Installer</span>
+      </button>
+      <button class="nav" data-view="print" type="button">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+        <span>Print &amp; Test</span>
+      </button>
+      <button class="nav" data-view="updates" type="button">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span>Updates</span>
+        <span class="nav-dot" id="updateDot"></span>
+      </button>
+    </div>
+
     <div class="sidebar-foot">
-      <div class="txt"><span class="status-dot"></span><span id="sideStatus">Ready</span></div>
+      <div class="status-pill" id="sideStatusPill">
+        <span class="status-dot" id="sideStatusDot"></span>
+        <span id="sideStatus">Ready</span>
+      </div>
+      <div class="copyright">
+        <div class="copy-owner">&copy; 2026 @earsokchan</div>
+        <a class="copy-link" href="https://www.earsokchan.dev" data-external="https://www.earsokchan.dev">www.earsokchan.dev</a>
+      </div>
     </div>
   </aside>
 
-  <main class="main">
-    <div class="topbar">
-      <div>
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-titles">
         <h1 id="viewTitle">Printer Setup</h1>
         <p id="viewSub">Configure how your Mac connects to the POS-80C printer</p>
       </div>
-      <span class="badge" id="modeBadge">● USB</span>
-    </div>
-
-    <!-- SETUP VIEW -->
-    <section class="view active" id="view-setup">
-      <div class="card">
-        <div class="card-head">
-          <h2>Connection Mode</h2>
-          <p>USB is selected by default, matching the original POS printer driver</p>
-        </div>
-        <div class="segmented" id="modeSegment">
-          <button class="seg selected" data-mode="usb"><span class="seg-ico">🔌</span>USB</button>
-          <button class="seg" data-mode="network"><span class="seg-ico">🌐</span>Network</button>
-          <button class="seg" data-mode="serial"><span class="seg-ico">🔗</span>Serial</button>
-          <button class="seg" data-mode="cups"><span class="seg-ico">🖨</span>CUPS</button>
-        </div>
+      <div class="topbar-right">
+        <span class="mode-badge" id="modeBadge">
+          <span class="mode-badge-dot"></span>
+          <span id="modeBadgeText">USB</span>
+        </span>
       </div>
+    </header>
 
-      <div class="card">
-        <div class="card-head">
-          <h2 id="panelTitle">USB Port</h2>
-          <p id="panelSub">Ports appear as USB1, USB2... or USBxx when no USB printer is connected</p>
+    <main class="main">
+      <!-- SETUP VIEW -->
+      <section class="view active" id="view-setup">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Connection Mode</h2>
+              <p>USB is selected by default, matching the original POS-80C driver</p>
+            </div>
+          </div>
+          <div class="segmented" id="modeSegment">
+            <button class="seg selected" data-mode="usb" type="button">
+              <span class="seg-ico-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/><path d="m18 12 1-1 1 1-1 1Z"/></svg>
+              </span>
+              <span class="seg-title">USB</span>
+              <span class="seg-sub">Direct port</span>
+            </button>
+            <button class="seg" data-mode="network" type="button">
+              <span class="seg-ico-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg>
+              </span>
+              <span class="seg-title">Network</span>
+              <span class="seg-sub">TCP/IP 9100</span>
+            </button>
+            <button class="seg" data-mode="serial" type="button">
+              <span class="seg-ico-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+              </span>
+              <span class="seg-title">Serial</span>
+              <span class="seg-sub">RS-232 port</span>
+            </button>
+            <button class="seg" data-mode="cups" type="button">
+              <span class="seg-ico-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+              </span>
+              <span class="seg-title">CUPS</span>
+              <span class="seg-sub">macOS queue</span>
+            </button>
+          </div>
         </div>
 
-        <!-- USB PANEL -->
-        <div class="panel active" id="panel-usb">
-          <div class="grid">
-            <div class="field full">
-              <label for="usbPort">USB Port</label>
-              <div class="input-row">
-                <select id="usbPort"></select>
-                <button class="btn small" id="refreshUsb">Refresh</button>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="panelTitle">USB Port Settings</h2>
+              <p id="panelSub">Ports appear as USB1, USB2&hellip; or USBxx when no USB printer is connected</p>
+            </div>
+            <div class="device-pill" id="usbDevicePill">
+              <span class="dot"></span>
+              <span id="usbDeviceName">No USB printer detected</span>
+            </div>
+          </div>
+
+          <!-- USB PANEL -->
+          <div class="panel active" id="panel-usb">
+            <div class="grid">
+              <div class="field full">
+                <label for="usbPort">Detected USB Port</label>
+                <div class="input-row">
+                  <select id="usbPort"></select>
+                  <button class="btn secondary" id="refreshUsb" type="button">
+                    <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+                    <span>Refresh</span>
+                  </button>
+                </div>
               </div>
-              <div class="device-pill" id="usbDevicePill"><span class="dot"></span><span id="usbDeviceName">No USB printer detected</span></div>
             </div>
-          </div>
-          <div class="divider"></div>
-          <div class="grid">
-            <div class="field"><label for="usbVid">Vendor ID (hex)</label><input id="usbVid" placeholder="e.g. 0x0416"></div>
-            <div class="field"><label for="usbPid">Product ID (hex)</label><input id="usbPid" placeholder="e.g. 0x5011"></div>
-            <div class="field"><label for="usbOutEp">Out EP (hex)</label><input id="usbOutEp" value="0x03"></div>
-            <div class="field"><label for="usbInEp">In EP (hex)</label><input id="usbInEp" value="0x81"></div>
-            <div class="field full"><span class="hint">Direct USB ESC/POS requires libusb: <code>brew install libusb</code></span></div>
-          </div>
-        </div>
-
-        <!-- NETWORK PANEL -->
-        <div class="panel" id="panel-network">
-          <div class="grid">
-            <div class="field"><label for="netIp">Printer IP</label><input id="netIp" placeholder="192.168.1.100"></div>
-            <div class="field"><label for="netPort">Port</label><input id="netPort" value="9100"></div>
-            <div class="field full"><span class="hint">POS80C LAN / Wi-Fi printers usually listen on port 9100.</span></div>
-          </div>
-        </div>
-
-        <!-- SERIAL PANEL -->
-        <div class="panel" id="panel-serial">
-          <div class="grid">
-            <div class="field full">
-              <label for="serialPort">Serial Port</label>
-              <div class="input-row">
-                <select id="serialPort"></select>
-                <button class="btn small" id="refreshSerial">Refresh</button>
+            <div class="divider"></div>
+            <div class="grid cols-4">
+              <div class="field">
+                <label for="usbVid">Vendor ID</label>
+                <input id="usbVid" class="mono" placeholder="0x0416">
+              </div>
+              <div class="field">
+                <label for="usbPid">Product ID</label>
+                <input id="usbPid" class="mono" placeholder="0x5011">
+              </div>
+              <div class="field">
+                <label for="usbOutEp">Out EP</label>
+                <input id="usbOutEp" class="mono" value="0x03">
+              </div>
+              <div class="field">
+                <label for="usbInEp">In EP</label>
+                <input id="usbInEp" class="mono" value="0x81">
               </div>
             </div>
-            <div class="field"><label for="serialBaud">Baudrate</label>
-              <select id="serialBaud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select>
+            <div class="info-note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>Direct USB ESC/POS requires libusb: <code>brew install libusb</code></span>
             </div>
           </div>
-        </div>
 
-        <!-- CUPS PANEL -->
-        <div class="panel" id="panel-cups">
-          <div class="grid">
-            <div class="field full">
-              <label for="cupsPrinter">Printer Name</label>
-              <div class="input-row">
-                <select id="cupsPrinter"></select>
-                <button class="btn small" id="refreshCups">Refresh</button>
+          <!-- NETWORK PANEL -->
+          <div class="panel" id="panel-network">
+            <div class="grid">
+              <div class="field">
+                <label for="netIp">Printer IP Address</label>
+                <input id="netIp" class="mono" placeholder="192.168.1.100">
               </div>
-              <span class="hint">Printers added in System Settings → Printers &amp; Scanners</span>
+              <div class="field">
+                <label for="netPort">TCP Port</label>
+                <input id="netPort" class="mono" value="9100" inputmode="numeric">
+              </div>
+            </div>
+            <div class="info-note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>POS-80C LAN and Wi-Fi printers typically listen on raw TCP port <code>9100</code>.</span>
+            </div>
+          </div>
+
+          <!-- SERIAL PANEL -->
+          <div class="panel" id="panel-serial">
+            <div class="grid">
+              <div class="field">
+                <label for="serialPort">Serial Device</label>
+                <div class="input-row">
+                  <select id="serialPort"></select>
+                  <button class="btn secondary" id="refreshSerial" type="button">Refresh</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="serialBaud">Baudrate</label>
+                <select id="serialBaud" class="mono">
+                  <option>9600</option>
+                  <option>19200</option>
+                  <option>38400</option>
+                  <option>57600</option>
+                  <option>115200</option>
+                </select>
+              </div>
+            </div>
+            <div class="info-note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>Match the baudrate printed on your printer's self-test slip (usually <code>9600</code> or <code>19200</code>).</span>
+            </div>
+          </div>
+
+          <!-- CUPS PANEL -->
+          <div class="panel" id="panel-cups">
+            <div class="grid">
+              <div class="field full">
+                <label for="cupsPrinter">macOS Printer Queue</label>
+                <div class="input-row">
+                  <select id="cupsPrinter"></select>
+                  <button class="btn secondary" id="refreshCups" type="button">Refresh</button>
+                </div>
+              </div>
+            </div>
+            <div class="info-note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>Lists printers configured in <b>System Settings &rarr; Printers &amp; Scanners</b>.</span>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="card">
-        <div class="card-head"><h2>Paper Format</h2></div>
-        <div class="grid">
-          <div class="field"><label for="paperWidth">Paper Width (mm)</label>
-            <select id="paperWidth"><option value="80">80 mm</option><option value="58">58 mm</option></select>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Paper Format</h2>
+              <p>Roll dimensions used for formatting receipts and driver setup</p>
+            </div>
           </div>
-          <div class="field"><label for="charsPerLine">Chars per Line</label><input id="charsPerLine" value="48"></div>
-        </div>
-        <div class="divider"></div>
-        <div class="btn-row">
-          <button class="btn primary" id="saveConfig">Save Config</button>
-          <button class="btn" id="testConnection">Test Connection</button>
-          <button class="btn ghost" id="openFolder">Open Config Folder</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- DRIVER INSTALLER VIEW -->
-    <section class="view" id="view-driver">
-      <div class="card">
-        <div class="card-head">
-          <h2>Install POS 80C macOS Driver</h2>
-          <p>Installs the CUPS printer queue, Xprinter PPD, raster filter and USB/Network backend — like the Windows POS driver EXE</p>
-        </div>
-        <div class="status-grid" id="driverStatus">
-          <div class="stat"><span class="stat-label">Printer Queue</span><span class="stat-value" id="statInstalled">Checking...</span></div>
-          <div class="stat"><span class="stat-label">Device URI</span><span class="stat-value" id="statUri">—</span></div>
-          <div class="stat"><span class="stat-label">PPD Driver</span><span class="stat-value" id="statPpd">—</span></div>
-          <div class="stat"><span class="stat-label">Raster Filter</span><span class="stat-value" id="statFilter">—</span></div>
-          <div class="stat"><span class="stat-label">USB/Net Backend</span><span class="stat-value" id="statBackend">—</span></div>
-        </div>
-        <div class="divider"></div>
-        <div class="btn-row">
-          <button class="btn primary" id="installDriver">Install Driver</button>
-          <button class="btn" id="refreshDriver">Refresh Status</button>
-          <button class="btn" id="openSystemPrinters">System Printers</button>
-          <button class="btn ghost" id="uninstallDriver">Uninstall</button>
-        </div>
-        <p class="hint" style="margin-top:14px">Installing asks for your macOS administrator password. After install, <b>POS 80C</b> appears in System Settings → Printers &amp; Scanners and any Mac app can print to it using the selected USB port or network IP.</p>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><h2>Available CUPS Printers</h2></div>
-        <div id="cupsList" class="chip-list"></div>
-      </div>
-    </section>
-
-    <!-- PRINT VIEW -->
-    <section class="view" id="view-print">
-      <div class="card">
-        <div class="card-head"><h2>Quick Actions</h2></div>
-        <div class="btn-row">
-          <button class="btn primary" id="printTest">Print Test Page</button>
-          <button class="btn" id="cutPaper">Cut Paper</button>
-          <button class="btn" id="openDrawer">Open Cash Drawer</button>
-          <button class="btn" id="printImage">Print Image...</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><h2>Print Custom Text</h2><p>Edit the receipt content below and send it to the printer</p></div>
-        <textarea class="receipt" id="receiptText">TSD Solution
-POS80C Printer Test
-------------------------------
-Item A                 100.00
-Item B                  50.00
-------------------------------
-TOTAL                  150.00
-
-Thank you!</textarea>
-        <div class="checks">
-          <label><input type="checkbox" id="cutAfter" checked> Cut paper after print</label>
-          <label><input type="checkbox" id="drawerAfter"> Open cash drawer before cut</label>
-        </div>
-        <div class="btn-row"><button class="btn primary" id="sendPrint">Send to Printer</button></div>
-      </div>
-    </section>
-
-    <!-- UPDATES VIEW -->
-    <section class="view" id="view-updates">
-      <div class="card">
-        <div class="card-head"><h2>App Updates</h2><p>Check GitHub Releases for a newer version of POS 80C</p></div>
-        <div class="status-grid">
-          <div class="stat"><span class="stat-label">Installed Version</span><span class="stat-value" id="currentVersion">—</span></div>
-          <div class="stat"><span class="stat-label">Latest Version</span><span class="stat-value" id="latestVersion">—</span></div>
-        </div>
-        <div class="divider"></div>
-        <div class="field" style="margin-bottom:14px">
-          <label for="updateRepo">GitHub Repository (owner/repo)</label>
-          <div class="input-row">
-            <input id="updateRepo" placeholder="earsokchan/Develop-printer">
-            <button class="btn small" id="saveUpdateRepo">Save</button>
+          <div class="grid">
+            <div class="field">
+              <label for="paperWidth">Paper Width</label>
+              <select id="paperWidth">
+                <option value="80">80 mm (Standard Receipt)</option>
+                <option value="58">58 mm (Compact Receipt)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="charsPerLine">Characters per Line</label>
+              <input id="charsPerLine" class="mono" value="48" inputmode="numeric">
+            </div>
           </div>
-          <span class="hint">Publish a GitHub Release with a <code>POS 80C.dmg</code> asset to enable one-click updates.</span>
+          <div class="card-footer">
+            <div class="btn-row">
+              <button class="btn primary" id="saveConfig" type="button">Save Configuration</button>
+              <button class="btn secondary" id="testConnection" type="button">Test Connection</button>
+            </div>
+            <button class="btn ghost" id="openFolder" type="button">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>Open Config Folder</span>
+            </button>
+          </div>
         </div>
-        <div class="btn-row">
-          <button class="btn primary" id="checkUpdates">Check for Updates</button>
-          <button class="btn" id="updateNowBtn" style="display:none">Update Now</button>
-        </div>
-        <div id="updateNotes" class="hint" style="margin-top:14px; white-space:pre-wrap"></div>
-      </div>
-    </section>
+      </section>
 
-    <div class="card">
-      <div class="card-head"><h2>Activity Log</h2></div>
-      <div class="log" id="logBox"></div>
-    </div>
-  </main>
+      <!-- DRIVER INSTALLER VIEW -->
+      <section class="view" id="view-driver">
+        <div class="driver-banner" id="driverBanner">
+          <div class="driver-banner-ico" id="driverBannerIco">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          </div>
+          <div class="driver-banner-body">
+            <div class="driver-banner-title" id="driverBannerTitle">Checking driver status&hellip;</div>
+            <div class="driver-banner-sub" id="driverBannerSub">Verifying CUPS queue, PPD driver, raster filter, and USB/Network backend</div>
+          </div>
+          <button class="btn secondary small" id="refreshDriver" type="button">Refresh</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>POS 80C macOS Driver Components</h2>
+              <p>Installs the CUPS queue, Xprinter PPD, raster filter, and custom USB/Network backend</p>
+            </div>
+          </div>
+          <div class="status-grid" id="driverStatus">
+            <div class="stat">
+              <span class="stat-label">Printer Queue</span>
+              <span class="stat-value" id="statInstalled">Checking&hellip;</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">PPD Driver</span>
+              <span class="stat-value" id="statPpd">&mdash;</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Raster Filter</span>
+              <span class="stat-value" id="statFilter">&mdash;</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">USB / Net Backend</span>
+              <span class="stat-value" id="statBackend">&mdash;</span>
+            </div>
+            <div class="stat full">
+              <span class="stat-label">Device URI</span>
+              <span class="stat-value mono" id="statUri">&mdash;</span>
+            </div>
+          </div>
+
+          <div class="card-footer">
+            <div class="btn-row">
+              <button class="btn primary" id="installDriver" type="button">Install Driver</button>
+              <button class="btn secondary" id="openSystemPrinters" type="button">Open Printers &amp; Scanners</button>
+            </div>
+            <button class="btn danger-ghost" id="uninstallDriver" type="button">Uninstall</button>
+          </div>
+
+          <div class="info-note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>macOS will ask for your administrator password. Once installed, <b>POS 80C</b> is available to any app in System Settings &rarr; Printers &amp; Scanners.</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Installed CUPS Printers</h2>
+              <p>Active printer queues registered on this Mac</p>
+            </div>
+          </div>
+          <div id="cupsList" class="chip-list"></div>
+        </div>
+      </section>
+
+      <!-- PRINT & TEST VIEW -->
+      <section class="view" id="view-print">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Quick Actions</h2>
+              <p>Run hardware diagnostics and instant printer commands</p>
+            </div>
+          </div>
+          <div class="action-grid">
+            <button class="action-tile primary-tile" id="printTest" type="button">
+              <span class="tile-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+              </span>
+              <span class="tile-title">Test Page</span>
+              <span class="tile-sub">Print sample receipt</span>
+            </button>
+            <button class="action-tile" id="cutPaper" type="button">
+              <span class="tile-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+              </span>
+              <span class="tile-title">Cut Paper</span>
+              <span class="tile-sub">Feed &amp; trigger cutter</span>
+            </button>
+            <button class="action-tile" id="openDrawer" type="button">
+              <span class="tile-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+              </span>
+              <span class="tile-title">Cash Drawer</span>
+              <span class="tile-sub">Send RJ11 kick pulse</span>
+            </button>
+            <button class="action-tile" id="printImage" type="button">
+              <span class="tile-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              </span>
+              <span class="tile-title">Print Image&hellip;</span>
+              <span class="tile-sub">PNG, JPG, BMP or GIF</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="print-split">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Custom Receipt Text</h2>
+                <p>Edit the content below and send it straight to the printer</p>
+              </div>
+            </div>
+            <textarea class="receipt-input" id="receiptText" spellcheck="false">TSD Solution
+POS-80C Printer Test
+--------------------------------
+Item A                    100.00
+Item B                     50.00
+--------------------------------
+TOTAL                     150.00
+
+Thank you for your business!
+www.earsokchan.dev</textarea>
+            <div class="switch-row">
+              <label class="switch">
+                <input type="checkbox" id="cutAfter" checked>
+                <span class="switch-track"></span>
+                <span class="switch-label">Cut paper after print</span>
+              </label>
+              <label class="switch">
+                <input type="checkbox" id="drawerAfter">
+                <span class="switch-track"></span>
+                <span class="switch-label">Open cash drawer before cut</span>
+              </label>
+            </div>
+            <div class="card-footer">
+              <button class="btn primary" id="sendPrint" type="button">
+                <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                <span>Send to Printer</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card preview-card">
+            <div class="card-head">
+              <div>
+                <h2>Paper Preview</h2>
+                <p id="previewWidthLabel">80 mm thermal roll</p>
+              </div>
+            </div>
+            <div class="paper-stage">
+              <div class="paper-slip" id="paperSlip">
+                <pre id="receiptPreview"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- UPDATES VIEW -->
+      <section class="view" id="view-updates">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Software Updates</h2>
+              <p>Check GitHub Releases for newer builds of POS 80C</p>
+            </div>
+            <span class="state-chip neutral" id="updateStateChip">Ready</span>
+          </div>
+
+          <div class="version-compare">
+            <div class="ver-box">
+              <span class="stat-label">Installed Version</span>
+              <span class="ver-num" id="currentVersion">1.0.6</span>
+            </div>
+            <div class="ver-arrow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </div>
+            <div class="ver-box">
+              <span class="stat-label">Latest Release</span>
+              <span class="ver-num muted" id="latestVersion">&mdash;</span>
+            </div>
+          </div>
+
+          <div class="update-notes-box" id="updateNotesWrap" style="display:none">
+            <div class="update-notes-label">Release Notes</div>
+            <div class="update-notes-text" id="updateNotes"></div>
+          </div>
+
+          <div class="card-footer">
+            <div class="btn-row">
+              <button class="btn primary" id="checkUpdates" type="button">Check for Updates</button>
+              <button class="btn success-btn" id="updateNowBtn" type="button" style="display:none">Update Now</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Update Source</h2>
+              <p>GitHub repository used to fetch one-click DMG releases</p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="updateRepo">Repository (owner/repo)</label>
+            <div class="input-row">
+              <input id="updateRepo" class="mono" placeholder="earsokchan/Develop-printer">
+              <button class="btn secondary" id="saveUpdateRepo" type="button">Save</button>
+            </div>
+            <span class="hint">Publish a GitHub Release with a <code>POS 80C.dmg</code> asset to enable automatic updates.</span>
+          </div>
+        </div>
+
+        <div class="card about-card">
+          <img class="about-logo" src="/logo.png" alt="POS 80C">
+          <div class="about-info">
+            <div class="about-title">POS 80C <span class="ver-pill" id="aboutVersion">v1.0.6</span></div>
+            <div class="about-sub">Native macOS Thermal Receipt Printer Utility</div>
+            <div class="about-meta">
+              <span>Copyright &copy; 2026 <b>@earsokchan</b></span>
+              <span class="sep">&middot;</span>
+              <a class="about-link" href="https://www.earsokchan.dev" data-external="https://www.earsokchan.dev">www.earsokchan.dev</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Collapsible Activity Log Dock -->
+    <footer class="log-dock" id="logDock">
+      <button class="log-dock-bar" id="logToggle" type="button">
+        <div class="log-dock-left">
+          <svg class="log-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span class="log-title">Activity Log</span>
+          <span class="log-count" id="logCount">0</span>
+          <span class="log-latest" id="logLatest">Waiting for actions&hellip;</span>
+        </div>
+        <div class="log-dock-right">
+          <span class="log-clear" id="logClear" role="button" tabindex="0">Clear</span>
+          <svg class="log-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+      </button>
+      <div class="log-body">
+        <div class="log" id="logBox"></div>
+      </div>
+    </footer>
+  </div>
 </div>
 
 <input type="file" id="imageFile" accept="image/*" style="display:none">
 <div class="toast-wrap" id="toasts"></div>
 
+<!-- Update Modal -->
 <div class="modal-overlay" id="updateModal">
   <div class="modal">
     <img class="modal-logo" src="/logo.png" alt="POS 80C">
-    <div class="modal-tag">NEW VERSION AVAILABLE</div>
-    <h2>Update POS 80C</h2>
-    <p class="modal-sub">Version <b id="modalCurrent">—</b> → <b id="modalLatest">—</b></p>
+    <div class="modal-tag">Update Available</div>
+    <h2>A new version of POS 80C is ready</h2>
+    <div class="modal-ver-row">
+      <span class="modal-ver-chip" id="modalCurrent">&mdash;</span>
+      <span class="modal-ver-arrow">&rarr;</span>
+      <span class="modal-ver-chip latest" id="modalLatest">&mdash;</span>
+    </div>
     <div class="modal-notes" id="modalNotes"></div>
     <div class="progress" id="updateProgress"><div class="progress-bar" id="updateProgressBar"></div></div>
     <div class="modal-actions">
-      <button class="btn" id="updateLater">Later</button>
-      <button class="btn primary" id="updateNow">Update Now</button>
+      <button class="btn secondary" id="updateLater" type="button">Later</button>
+      <button class="btn primary" id="updateNow" type="button">Update Now</button>
     </div>
-    <div class="hint" id="updateStatusText" style="text-align:center; margin-top:10px"></div>
+    <div class="hint" id="updateStatusText" style="text-align:center; margin-top:12px"></div>
   </div>
 </div>
 

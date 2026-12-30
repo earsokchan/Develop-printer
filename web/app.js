@@ -1,16 +1,31 @@
 const $ = (id) => document.getElementById(id);
 let currentMode = 'usb';
 let updateInfo = null;
+let logEntryCount = 0;
 
 function log(msg, kind = '') {
   const box = $('logBox');
   const line = document.createElement('div');
   line.className = 'line ' + kind;
-  const now = new Date().toLocaleTimeString();
-  line.innerHTML = `<span class="log-time">${now}</span>`;
+  const now = new Date().toLocaleTimeString([], { hour12: false });
+  const timeEl = document.createElement('span');
+  timeEl.className = 'log-time';
+  timeEl.textContent = now;
+  line.appendChild(timeEl);
   line.appendChild(document.createTextNode(msg));
   box.appendChild(line);
   box.scrollTop = box.scrollHeight;
+
+  logEntryCount += 1;
+  $('logCount').textContent = String(logEntryCount);
+  $('logLatest').textContent = msg;
+}
+
+function clearLog() {
+  $('logBox').innerHTML = '';
+  logEntryCount = 0;
+  $('logCount').textContent = '0';
+  $('logLatest').textContent = 'Log cleared';
 }
 
 function toast(msg, kind = '') {
@@ -22,7 +37,11 @@ function toast(msg, kind = '') {
   setTimeout(() => el.remove(), 3800);
 }
 
-function setStatus(text) { $('sideStatus').textContent = text; }
+function setStatus(text, state = 'ready') {
+  $('sideStatus').textContent = text;
+  const dot = $('sideStatusDot');
+  dot.className = 'status-dot' + (state === 'working' ? ' working' : state === 'error' ? ' error' : '');
+}
 
 async function callApi(name, ...args) {
   if (!window.pywebview || !window.pywebview.api) throw new Error('App bridge not ready');
@@ -31,20 +50,52 @@ async function callApi(name, ...args) {
   return data;
 }
 
+function updateModeBadge() {
+  let label = currentMode.toUpperCase();
+  if (currentMode === 'usb') {
+    const port = $('usbPort').value || 'USBxx';
+    label = `USB · ${port}`;
+  } else if (currentMode === 'network') {
+    const ip = $('netIp').value.trim() || 'TCP/IP';
+    label = `NET · ${ip}`;
+  } else if (currentMode === 'serial') {
+    const baud = $('serialBaud').value || '9600';
+    label = `SERIAL · ${baud}`;
+  } else if (currentMode === 'cups') {
+    const queue = $('cupsPrinter').value.trim();
+    label = queue ? `CUPS · ${queue}` : 'CUPS';
+  }
+  $('modeBadgeText').textContent = label;
+}
+
 function setMode(mode) {
   currentMode = mode;
   document.querySelectorAll('.seg').forEach(b => b.classList.toggle('selected', b.dataset.mode === mode));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  $('panel-' + mode).classList.add('active');
-  $('modeBadge').textContent = '● ' + mode.toUpperCase();
+  const panel = $('panel-' + mode);
+  if (panel) panel.classList.add('active');
+
   const titles = {
-    usb: ['USB Port', 'Ports appear as USB1, USB2... or USBxx when no USB printer is connected'],
-    network: ['Network Settings (TCP/IP)', 'POS80C LAN / Wi-Fi printers usually listen on port 9100'],
-    serial: ['Serial Settings', 'For RS232 or USB-to-Serial POS80C connections'],
-    cups: ['macOS CUPS Printer', 'Uses the printer installed in System Settings → Printers & Scanners']
+    usb: ['USB Port Settings', 'Ports appear as USB1, USB2… or USBxx when no USB printer is connected'],
+    network: ['Network Settings (TCP/IP)', 'POS-80C LAN and Wi-Fi printers usually listen on port 9100'],
+    serial: ['Serial Settings (RS-232)', 'For RS-232 or USB-to-Serial POS-80C connections'],
+    cups: ['macOS CUPS Printer', 'Uses a printer configured in System Settings → Printers & Scanners']
   };
   $('panelTitle').textContent = titles[mode][0];
   $('panelSub').textContent = titles[mode][1];
+  $('usbDevicePill').style.display = mode === 'usb' ? 'inline-flex' : 'none';
+  updateModeBadge();
+}
+
+function updateReceiptPreview() {
+  const preview = $('receiptPreview');
+  const slip = $('paperSlip');
+  const widthLabel = $('previewWidthLabel');
+  if (!preview || !slip) return;
+  preview.textContent = $('receiptText').value || '(Empty receipt)';
+  const is58 = $('paperWidth').value === '58';
+  slip.classList.toggle('w58', is58);
+  if (widthLabel) widthLabel.textContent = is58 ? '58 mm compact roll' : '80 mm thermal roll';
 }
 
 function renderUsbPorts(devices, keepPort) {
@@ -76,6 +127,7 @@ function applyUsbSelection() {
   $('usbDevicePill').classList.toggle('connected', opt.value !== 'USBxx');
   if (opt.dataset.vid) $('usbVid').value = opt.dataset.vid;
   if (opt.dataset.pid) $('usbPid').value = opt.dataset.pid;
+  updateModeBadge();
 }
 
 function collectConfig() {
@@ -97,7 +149,6 @@ function collectConfig() {
 }
 
 function applyConfig(c) {
-  setMode(c.connection_type || 'usb');
   $('netIp').value = c.network_ip || '192.168.1.100';
   $('netPort').value = c.network_port || 9100;
   $('usbVid').value = c.usb_vendor_id || '';
@@ -109,6 +160,8 @@ function applyConfig(c) {
   if (c.cups_printer_name) $('cupsPrinter').value = c.cups_printer_name;
   $('paperWidth').value = String(c.paper_width_mm || 80);
   $('charsPerLine').value = c.chars_per_line || 48;
+  setMode(c.connection_type || 'usb');
+  updateReceiptPreview();
   return c.usb_port || 'USBxx';
 }
 
@@ -116,33 +169,52 @@ async function refreshPorts() {
   try {
     const data = await callApi('get_ports');
     renderUsbPorts(data.usb, $('usbPort').value);
+    const prevSerial = $('serialPort').value;
     $('serialPort').innerHTML = '';
     data.serial.forEach(p => {
-      const o = document.createElement('option'); o.value = p; o.textContent = p; $('serialPort').appendChild(o);
+      const o = document.createElement('option');
+      o.value = p;
+      o.textContent = p;
+      $('serialPort').appendChild(o);
     });
-    if (data.serial.length) $('serialPort').value = data.serial[0];
+    if (prevSerial && data.serial.includes(prevSerial)) $('serialPort').value = prevSerial;
+    else if (data.serial.length) $('serialPort').value = data.serial[0];
+
+    const prevCups = $('cupsPrinter').value;
     $('cupsPrinter').innerHTML = '';
     data.cups.forEach(p => {
-      const o = document.createElement('option'); o.value = p; o.textContent = p; $('cupsPrinter').appendChild(o);
+      const o = document.createElement('option');
+      o.value = p;
+      o.textContent = p;
+      $('cupsPrinter').appendChild(o);
     });
-    if (data.cups.length) $('cupsPrinter').value = data.cups[0];
-  } catch (e) { log('Port refresh error: ' + e.message, 'error'); }
+    if (prevCups && data.cups.includes(prevCups)) $('cupsPrinter').value = prevCups;
+    else if (data.cups.length) $('cupsPrinter').value = data.cups[0];
+
+    updateModeBadge();
+  } catch (e) {
+    log('Port refresh error: ' + e.message, 'error');
+  }
 }
 
-async function runAction(action, extra = {}) {
-  setStatus('Working...');
+async function runAction(action, extra = {}, triggerBtn = null) {
+  setStatus('Working…', 'working');
+  if (triggerBtn) triggerBtn.disabled = true;
   try {
     const data = await callApi('run_action', { action, config: collectConfig(), ...extra });
     log(data.message || 'Done', 'ok');
     toast(data.message || 'Done', 'ok');
-    setStatus('Ready');
+    setStatus('Ready', 'ready');
   } catch (e) {
     log(action + ': ' + e.message, 'error');
     toast(e.message, 'error');
-    setStatus('Error');
+    setStatus('Error', 'error');
+  } finally {
+    if (triggerBtn) triggerBtn.disabled = false;
   }
 }
 
+// Navigation
 document.querySelectorAll('.nav').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.nav').forEach(b => b.classList.remove('active'));
@@ -151,51 +223,121 @@ document.querySelectorAll('.nav').forEach(btn => {
     document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
     const titles = {
       setup: ['Printer Setup', 'Configure how your Mac connects to the POS-80C printer'],
-      driver: ['Install Driver', 'Install the POS 80C macOS printer driver like the Windows EXE'],
-      print: ['Print / Test', 'Send test pages, text, images, and drawer/cut commands'],
-      updates: ['Updates', 'Check for and install new versions of POS 80C']
+      driver: ['Driver Installer', 'Install the POS 80C macOS CUPS driver, PPD, and backend'],
+      print: ['Print & Test', 'Run quick actions, preview receipts, and print custom text or images'],
+      updates: ['Updates', 'Check for new versions and view app information']
     };
     $('viewTitle').textContent = titles[view][0];
     $('viewSub').textContent = titles[view][1];
     if (view === 'driver') refreshDriverStatus();
+    if (view === 'print') updateReceiptPreview();
   });
 });
 
+// External links (open in default macOS browser)
+document.querySelectorAll('[data-external]').forEach(link => {
+  link.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const url = link.dataset.external;
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) {
+      try { await callApi('open_url', url); return; } catch (_) {}
+    }
+    window.open(url, '_blank', 'noopener');
+  });
+});
+
+// Log dock toggle & clear
+$('logToggle').addEventListener('click', (e) => {
+  if (e.target.closest('#logClear')) return;
+  $('logDock').classList.toggle('collapsed');
+});
+$('logClear').addEventListener('click', (e) => {
+  e.stopPropagation();
+  clearLog();
+});
+
+// Mode & Inputs
 document.querySelectorAll('.seg').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 $('usbPort').addEventListener('change', applyUsbSelection);
+$('netIp').addEventListener('input', updateModeBadge);
+$('serialBaud').addEventListener('change', updateModeBadge);
+$('cupsPrinter').addEventListener('change', updateModeBadge);
 $('refreshUsb').addEventListener('click', refreshPorts);
 $('refreshSerial').addEventListener('click', refreshPorts);
 $('refreshCups').addEventListener('click', refreshPorts);
 
+$('receiptText').addEventListener('input', updateReceiptPreview);
+$('paperWidth').addEventListener('change', () => {
+  if ($('paperWidth').value === '58' && $('charsPerLine').value === '48') $('charsPerLine').value = '32';
+  else if ($('paperWidth').value === '80' && $('charsPerLine').value === '32') $('charsPerLine').value = '48';
+  updateReceiptPreview();
+});
+
+// Actions
 $('saveConfig').addEventListener('click', async () => {
   try {
     const data = await callApi('save_config', collectConfig());
-    log(data.message, 'ok'); toast(data.message, 'ok');
-  } catch (e) { log(e.message, 'error'); toast(e.message, 'error'); }
+    log(data.message, 'ok');
+    toast(data.message, 'ok');
+    updateModeBadge();
+  } catch (e) {
+    log(e.message, 'error');
+    toast(e.message, 'error');
+  }
 });
-$('testConnection').addEventListener('click', () => runAction('connect'));
-$('printTest').addEventListener('click', () => runAction('test_page'));
-$('cutPaper').addEventListener('click', () => runAction('cut'));
-$('openDrawer').addEventListener('click', () => runAction('drawer'));
-$('sendPrint').addEventListener('click', () => runAction('print_text', {
+$('testConnection').addEventListener('click', (e) => runAction('connect', {}, e.currentTarget));
+$('printTest').addEventListener('click', (e) => runAction('test_page', {}, e.currentTarget));
+$('cutPaper').addEventListener('click', (e) => runAction('cut', {}, e.currentTarget));
+$('openDrawer').addEventListener('click', (e) => runAction('drawer', {}, e.currentTarget));
+$('sendPrint').addEventListener('click', (e) => runAction('print_text', {
   text: $('receiptText').value,
   cut: $('cutAfter').checked,
   open_drawer: $('drawerAfter').checked
-}));
-$('printImage').addEventListener('click', async () => {
+}, e.currentTarget));
+$('printImage').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
   try {
     const data = await callApi('pick_image');
-    if (data.path) await runAction('print_image', { image_path: data.path, cut: $('cutAfter').checked });
-  } catch (e) { log('Image: ' + e.message, 'error'); toast(e.message, 'error'); }
+    if (data.path) await runAction('print_image', { image_path: data.path, cut: $('cutAfter').checked }, btn);
+  } catch (err) {
+    log('Image: ' + err.message, 'error');
+    toast(err.message, 'error');
+  }
 });
 $('openFolder').addEventListener('click', async () => {
   try { await callApi('open_folder'); } catch (e) { toast(e.message, 'error'); }
 });
 
+// Driver Installer
 function setStat(id, value, ok) {
   const el = $(id);
   el.textContent = value;
   el.className = 'stat-value' + (ok === true ? ' ok' : ok === false ? ' no' : '');
+}
+
+function setDriverBanner(s) {
+  const banner = $('driverBanner');
+  const title = $('driverBannerTitle');
+  const sub = $('driverBannerSub');
+  const ico = $('driverBannerIco');
+  const count = [s.installed, s.ppd_installed, s.filter_installed, s.backend_installed].filter(Boolean).length;
+
+  if (count === 4) {
+    banner.className = 'driver-banner ok';
+    title.textContent = 'Driver Installed & Ready';
+    sub.textContent = `Queue "${s.printer_name || 'POS 80C'}" is active and ready for macOS apps.`;
+    ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  } else if (count > 0) {
+    banner.className = 'driver-banner partial';
+    title.textContent = `Partially Installed (${count}/4 components)`;
+    sub.textContent = 'Click Install Driver to repair missing macOS printer components.';
+    ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+  } else {
+    banner.className = 'driver-banner missing';
+    title.textContent = 'Driver Not Installed';
+    sub.textContent = 'Click Install Driver below to register POS 80C in macOS Printers & Scanners.';
+    ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+  }
 }
 
 async function refreshDriverStatus() {
@@ -203,9 +345,12 @@ async function refreshDriverStatus() {
     const s = await callApi('get_driver_status');
     setStat('statInstalled', s.installed ? 'Installed' : 'Not installed', s.installed);
     setStat('statUri', s.device_uri || '—');
+    $('statUri').className = 'stat-value mono';
     setStat('statPpd', s.ppd_installed ? 'Installed' : 'Missing', s.ppd_installed);
     setStat('statFilter', s.filter_installed ? 'Installed' : 'Missing', s.filter_installed);
     setStat('statBackend', s.backend_installed ? 'Installed' : 'Missing', s.backend_installed);
+    setDriverBanner(s);
+
     const list = $('cupsList');
     list.innerHTML = '';
     s.cups_printers.forEach(name => {
@@ -214,43 +359,60 @@ async function refreshDriverStatus() {
       chip.textContent = name;
       list.appendChild(chip);
     });
-    if (!s.cups_printers.length) list.innerHTML = '<span class="hint">No CUPS printers found</span>';
-  } catch (e) { log('Driver status: ' + e.message, 'error'); }
+    if (!s.cups_printers.length) {
+      list.innerHTML = '<span class="hint">No CUPS printers found on this Mac.</span>';
+    }
+  } catch (e) {
+    log('Driver status: ' + e.message, 'error');
+  }
 }
 
 $('refreshDriver').addEventListener('click', refreshDriverStatus);
 $('openSystemPrinters').addEventListener('click', async () => {
   try { await callApi('open_system_printers'); } catch (e) { toast(e.message, 'error'); }
 });
-$('installDriver').addEventListener('click', async () => {
-  setStatus('Installing driver...');
+$('installDriver').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  setStatus('Installing driver…', 'working');
   try {
     const data = await callApi('install_driver', collectConfig());
-    log(data.message, 'ok'); toast(data.message, 'ok');
+    log(data.message, 'ok');
+    toast(data.message, 'ok');
     await refreshDriverStatus();
-    setStatus('Ready');
-  } catch (e) {
-    log('Install driver: ' + e.message, 'error'); toast(e.message, 'error');
-    setStatus('Error');
+    setStatus('Ready', 'ready');
+  } catch (err) {
+    log('Install driver: ' + err.message, 'error');
+    toast(err.message, 'error');
+    setStatus('Error', 'error');
+  } finally {
+    btn.disabled = false;
   }
 });
-$('uninstallDriver').addEventListener('click', async () => {
-  setStatus('Uninstalling...');
+$('uninstallDriver').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  setStatus('Uninstalling…', 'working');
   try {
     const data = await callApi('uninstall_driver');
-    log(data.message, 'ok'); toast(data.message, 'ok');
+    log(data.message, 'ok');
+    toast(data.message, 'ok');
     await refreshDriverStatus();
-    setStatus('Ready');
-  } catch (e) {
-    log('Uninstall driver: ' + e.message, 'error'); toast(e.message, 'error');
-    setStatus('Error');
+    setStatus('Ready', 'ready');
+  } catch (err) {
+    log('Uninstall driver: ' + err.message, 'error');
+    toast(err.message, 'error');
+    setStatus('Error', 'error');
+  } finally {
+    btn.disabled = false;
   }
 });
 
+// Updates
 function showUpdateModal(info) {
   updateInfo = info;
-  $('modalCurrent').textContent = info.current_version;
-  $('modalLatest').textContent = info.latest_version;
+  $('modalCurrent').textContent = 'v' + (info.current_version || '—');
+  $('modalLatest').textContent = 'v' + (info.latest_version || '—');
   $('modalNotes').textContent = info.notes || info.release_name || 'A new version of POS 80C is available.';
   $('updateStatusText').textContent = '';
   $('updateProgress').classList.remove('show');
@@ -271,23 +433,25 @@ async function doUpdate() {
   }
   $('updateNow').disabled = true;
   $('updateLater').disabled = true;
+  $('updateNowBtn').disabled = true;
   $('updateProgress').classList.add('show');
-  $('updateStatusText').textContent = 'Downloading and installing update...';
-  setStatus('Updating...');
+  $('updateStatusText').textContent = 'Downloading and installing update…';
+  setStatus('Updating…', 'working');
   try {
     const data = await callApi('apply_update', updateInfo.download_url);
     log(data.message, 'ok');
     toast(data.message, 'ok');
-    $('updateStatusText').textContent = 'Closing old version and opening new version...';
-    setStatus('Restarting...');
+    $('updateStatusText').textContent = 'Closing old version and opening new version…';
+    setStatus('Restarting…', 'working');
   } catch (e) {
     log('Update: ' + e.message, 'error');
     toast(e.message, 'error');
     $('updateStatusText').textContent = e.message;
     $('updateNow').disabled = false;
     $('updateLater').disabled = false;
+    $('updateNowBtn').disabled = false;
     $('updateProgress').classList.remove('show');
-    setStatus('Error');
+    setStatus('Error', 'error');
   }
 }
 
@@ -296,20 +460,43 @@ let updateCheckInFlight = false;
 const AUTO_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const FOCUS_CHECK_COOLDOWN_MS = 5 * 60 * 1000;
 
+function setUpdateChip(label, kind = 'neutral') {
+  const chip = $('updateStateChip');
+  if (!chip) return;
+  chip.textContent = label;
+  chip.className = 'state-chip ' + kind;
+}
+
 function applyUpdateInfo(info, silent) {
   updateInfo = info;
-  $('currentVersion').textContent = info.current_version || '—';
-  $('latestVersion').textContent = info.latest_version || info.current_version || '—';
-  $('updateNotes').textContent = info.notes || info.error || '';
+  const cur = info.current_version || '—';
+  const latest = info.latest_version || info.current_version || '—';
+  $('currentVersion').textContent = cur;
+  $('latestVersion').textContent = latest;
+  $('latestVersion').className = 'ver-num' + (info.update_available ? ' highlight' : info.latest_version ? '' : ' muted');
+
+  const noteText = info.notes || info.error || '';
+  if (noteText) {
+    $('updateNotes').textContent = noteText;
+    $('updateNotesWrap').style.display = 'block';
+  } else {
+    $('updateNotesWrap').style.display = 'none';
+  }
+
   $('updateNowBtn').style.display = info.update_available ? '' : 'none';
   if (info.update_available) {
+    setUpdateChip('Update available', 'update');
     $('updateDot').classList.add('show');
     const alreadyOpen = $('updateModal').classList.contains('show');
     const dismissed = sessionStorage.getItem('pos80c_dismissed_' + info.latest_version);
     if (!alreadyOpen && (!silent || !dismissed)) showUpdateModal(info);
-  } else {
+  } else if (info.error) {
+    setUpdateChip('Check failed', 'error');
     $('updateDot').classList.remove('show');
-    if (!silent && !info.error) toast('POS 80C is up to date (' + (info.current_version || '') + ').', 'ok');
+  } else {
+    setUpdateChip('Up to date', 'ok');
+    $('updateDot').classList.remove('show');
+    if (!silent) toast('POS 80C is up to date (' + cur + ').', 'ok');
   }
 }
 
@@ -317,13 +504,18 @@ async function checkForUpdates(silent = false) {
   if (updateCheckInFlight) return;
   updateCheckInFlight = true;
   lastUpdateCheckAt = Date.now();
+  if (!silent) setUpdateChip('Checking…', 'neutral');
   try {
     const info = await callApi('check_update');
     applyUpdateInfo(info, silent);
     if (info.error && !silent) toast(info.error, 'error');
     if (info.update_available) log('New version available: ' + info.latest_version, 'ok');
-  } catch (e) { if (!silent) toast(e.message, 'error'); }
-  finally { updateCheckInFlight = false; }
+  } catch (e) {
+    setUpdateChip('Check failed', 'error');
+    if (!silent) toast(e.message, 'error');
+  } finally {
+    updateCheckInFlight = false;
+  }
 }
 
 $('checkUpdates').addEventListener('click', () => checkForUpdates(false));
@@ -338,7 +530,9 @@ $('saveUpdateRepo').addEventListener('click', async () => {
     const data = await callApi('set_update_repo', $('updateRepo').value.trim());
     toast('Update repository saved: ' + data.repo, 'ok');
     checkForUpdates(false);
-  } catch (e) { toast(e.message, 'error'); }
+  } catch (e) {
+    toast(e.message, 'error');
+  }
 });
 
 async function init() {
@@ -349,18 +543,27 @@ async function init() {
     await refreshPorts();
     if (keep && keep !== 'USBxx') $('usbPort').value = keep;
     applyUsbSelection();
+
     const ver = await callApi('get_version');
-    $('currentVersion').textContent = ver.version;
+    const vText = ver.version || '1.0.6';
+    $('currentVersion').textContent = vText;
+    $('sidebarVersion').textContent = 'v' + vText;
+    $('aboutVersion').textContent = 'v' + vText;
     if (ver.repo) $('updateRepo').value = ver.repo;
-    log('Ready. USB is default. Select a USB port and click Save Config.', 'ok');
+
+    updateReceiptPreview();
+    log('POS 80C v' + vText + ' ready. Select a USB port and save configuration.', 'ok');
     checkForUpdates(true);
     setInterval(() => checkForUpdates(true), AUTO_CHECK_INTERVAL_MS);
     window.addEventListener('focus', () => {
       if (Date.now() - lastUpdateCheckAt >= FOCUS_CHECK_COOLDOWN_MS) checkForUpdates(true);
     });
-  } catch (e) { log('Init error: ' + e.message, 'error'); }
+  } catch (e) {
+    log('Init error: ' + e.message, 'error');
+  }
 }
 
+updateReceiptPreview();
 if (window.pywebview && window.pywebview.api) {
   init();
 } else {

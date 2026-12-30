@@ -48,4 +48,11 @@ app = BUNDLE(
     name='POS 80C.app',
     icon='assets/POS 80C.icns',
     bundle_identifier='com.tsdsolution.pos80c',
+    info_plist={
+        'CFBundleName': 'POS 80C',
+        'CFBundleDisplayName': 'POS 80C',
+        'CFBundleShortVersionString': '1.0.6',
+        'CFBundleVersion': '1.0.6',
+        'NSHumanReadableCopyright': 'Copyright © 2026 @earsokchan · www.earsokchan.dev',
+    },
 )

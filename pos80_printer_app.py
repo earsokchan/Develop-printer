@@ -156,8 +156,24 @@ class PrinterApi:
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
+    def open_url(self, url: str) -> dict:
+        target = str(url or "").strip()
+        if not (target.startswith("https://") or target.startswith("http://")):
+            return {"ok": False, "error": "Unsupported URL."}
+        try:
+            subprocess.run(["open", target], check=False)
+            return {"ok": True, "message": f"Opened {target}"}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     def get_version(self) -> dict:
-        return {"ok": True, "version": updater.CURRENT_VERSION, "repo": updater.get_update_repo()}
+        return {
+            "ok": True,
+            "version": updater.CURRENT_VERSION,
+            "repo": updater.get_update_repo(),
+            "copyright": "© 2026 @earsokchan",
+            "website": "https://www.earsokchan.dev",
+        }
 
     def check_update(self, repo: str = None) -> dict:
         try:
@@ -194,10 +210,10 @@ def main():
         "POS 80C",
         url=os.path.join(WEB_DIR, "index.html"),
         js_api=api,
-        width=1020,
-        height=820,
-        min_size=(860, 680),
-        background_color="#f4f6fb",
+        width=1100,
+        height=780,
+        min_size=(880, 640),
+        background_color="#f5f6f8",
     )
     api.bind_window(window)
     webview.start(http_server=True)
