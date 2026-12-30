@@ -284,6 +284,11 @@ async function doUpdate() {
   }
 }
 
+let lastUpdateCheckAt = 0;
+let updateCheckInFlight = false;
+const AUTO_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const FOCUS_CHECK_COOLDOWN_MS = 5 * 60 * 1000;
+
 function applyUpdateInfo(info, silent) {
   $('currentVersion').textContent = info.current_version || '—';
   $('latestVersion').textContent = info.latest_version || info.current_version || '—';
@@ -291,7 +296,9 @@ function applyUpdateInfo(info, silent) {
   $('updateNowBtn').style.display = info.update_available ? '' : 'none';
   if (info.update_available) {
     $('updateDot').classList.add('show');
-    if (!sessionStorage.getItem('pos80c_dismissed_' + info.latest_version)) showUpdateModal(info);
+    const alreadyOpen = $('updateModal').classList.contains('show');
+    const dismissed = sessionStorage.getItem('pos80c_dismissed_' + info.latest_version);
+    if (!alreadyOpen && (!silent || !dismissed)) showUpdateModal(info);
   } else {
     $('updateDot').classList.remove('show');
     if (!silent && !info.error) toast('POS 80C is up to date (' + (info.current_version || '') + ').', 'ok');
@@ -299,12 +306,16 @@ function applyUpdateInfo(info, silent) {
 }
 
 async function checkForUpdates(silent = false) {
+  if (updateCheckInFlight) return;
+  updateCheckInFlight = true;
+  lastUpdateCheckAt = Date.now();
   try {
     const info = await callApi('check_update');
     applyUpdateInfo(info, silent);
     if (info.error && !silent) toast(info.error, 'error');
-    if (info.update_available && !silent) log('New version available: ' + info.latest_version, 'ok');
+    if (info.update_available) log('New version available: ' + info.latest_version, 'ok');
   } catch (e) { if (!silent) toast(e.message, 'error'); }
+  finally { updateCheckInFlight = false; }
 }
 
 $('checkUpdates').addEventListener('click', () => checkForUpdates(false));
@@ -335,6 +346,10 @@ async function init() {
     if (ver.repo) $('updateRepo').value = ver.repo;
     log('Ready. USB is default. Select a USB port and click Save Config.', 'ok');
     checkForUpdates(true);
+    setInterval(() => checkForUpdates(true), AUTO_CHECK_INTERVAL_MS);
+    window.addEventListener('focus', () => {
+      if (Date.now() - lastUpdateCheckAt >= FOCUS_CHECK_COOLDOWN_MS) checkForUpdates(true);
+    });
   } catch (e) { log('Init error: ' + e.message, 'error'); }
 }
 
