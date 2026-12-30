@@ -22,14 +22,22 @@ def _version_tuple(v: str):
     return tuple(int(n) for n in nums[:3]) or (0, 0, 0)
 
 
+def _is_valid_repo(repo: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(repo or "").strip()))
+
+
 def get_update_repo() -> str:
     cfg = load_config()
-    return str(cfg.get("update_repo") or os.environ.get("POS80C_UPDATE_REPO") or DEFAULT_REPO).strip().strip("/")
+    raw = str(cfg.get("update_repo") or os.environ.get("POS80C_UPDATE_REPO") or DEFAULT_REPO).strip().strip("/")
+    return raw if _is_valid_repo(raw) else DEFAULT_REPO
 
 
 def set_update_repo(repo: str) -> dict:
+    cleaned = str(repo or "").strip().strip("/") or DEFAULT_REPO
+    if not _is_valid_repo(cleaned):
+        raise ValueError(f"Invalid repository '{cleaned}'. Use 'owner/repo' format (e.g. {DEFAULT_REPO}).")
     cfg = load_config()
-    cfg["update_repo"] = str(repo or "").strip().strip("/") or DEFAULT_REPO
+    cfg["update_repo"] = cleaned
     from printer_driver import save_config
     save_config(cfg)
     return {"ok": True, "repo": cfg["update_repo"]}

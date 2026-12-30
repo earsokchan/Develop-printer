@@ -294,7 +294,7 @@ function applyUpdateInfo(info, silent) {
     if (!sessionStorage.getItem('pos80c_dismissed_' + info.latest_version)) showUpdateModal(info);
   } else {
     $('updateDot').classList.remove('show');
-    if (!silent) toast('POS 80C is up to date (' + (info.current_version || '') + ').', 'ok');
+    if (!silent && !info.error) toast('POS 80C is up to date (' + (info.current_version || '') + ').', 'ok');
   }
 }
 
@@ -332,6 +332,7 @@ async function init() {
     applyUsbSelection();
     const ver = await callApi('get_version');
     $('currentVersion').textContent = ver.version;
+    if (ver.repo) $('updateRepo').value = ver.repo;
     log('Ready. USB is default. Select a USB port and click Save Config.', 'ok');
     checkForUpdates(true);
   } catch (e) { log('Init error: ' + e.message, 'error'); }
