@@ -45,6 +45,21 @@ def check_update(repo: str = None) -> dict:
     repo = (repo or get_update_repo()).strip().strip("/")
     try:
         data = _get_json(API_URL.format(repo=repo))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            msg = (
+                f"No published GitHub Release found in {repo}. "
+                "Publish a Release (e.g. v1.0.3) with POS 80C.dmg attached, then check again."
+            )
+        else:
+            msg = f"Could not check updates: HTTP Error {e.code}: {e.reason}"
+        return {
+            "ok": True,
+            "update_available": False,
+            "current_version": CURRENT_VERSION,
+            "error": msg,
+            "repo": repo,
+        }
     except Exception as e:
         return {
             "ok": True,
