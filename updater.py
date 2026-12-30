@@ -12,7 +12,7 @@ import urllib.request
 
 from printer_driver import load_config
 
-CURRENT_VERSION = "1.0.0"
+CURRENT_VERSION = "1.0.2"
 DEFAULT_REPO = "TSD-Solution/POS-80C"
 API_URL = "https://api.github.com/repos/{repo}/releases/latest"
 
