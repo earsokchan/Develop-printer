@@ -10,11 +10,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 
 from printer_driver import load_config
 
-CURRENT_VERSION = "1.0.5"
+CURRENT_VERSION = "1.0.4"
 DEFAULT_REPO = "earsokchan/Develop-printer"
 API_URL = "https://api.github.com/repos/{repo}/releases/latest"
 
@@ -49,6 +50,15 @@ def _get_json(url: str, timeout=10) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": "POS80C-Updater", "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _url_exists(url: str, timeout=6) -> bool:
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "POS80C-Updater"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return 200 <= resp.status < 400
+    except Exception:
+        return False
 
 
 def check_update(repo: str = None) -> dict:
@@ -89,6 +99,12 @@ def check_update(repo: str = None) -> dict:
         if name.endswith(".dmg"):
             download_url = str(asset.get("browser_download_url") or "")
             break
+
+    # Fallback: if no DMG was attached to the GitHub Release, use POS 80C.dmg committed at the release tag
+    if not download_url and tag:
+        fallback_url = f"https://raw.githubusercontent.com/{repo}/{urllib.parse.quote(tag, safe='')}/POS%2080C.dmg"
+        if _url_exists(fallback_url):
+            download_url = fallback_url
 
     available = _version_tuple(latest) > _version_tuple(CURRENT_VERSION)
     return {
