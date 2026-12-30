@@ -278,7 +278,8 @@ async function doUpdate() {
     const data = await callApi('apply_update', updateInfo.download_url);
     log(data.message, 'ok');
     toast(data.message, 'ok');
-    $('updateStatusText').textContent = 'Restarting POS 80C...';
+    $('updateStatusText').textContent = 'Closing old version and opening new version...';
+    setStatus('Restarting...');
   } catch (e) {
     log('Update: ' + e.message, 'error');
     toast(e.message, 'error');

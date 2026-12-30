@@ -5,14 +5,16 @@ import json
 import os
 import plistlib
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 
 from printer_driver import load_config
 
-CURRENT_VERSION = "1.0.4"
+CURRENT_VERSION = "1.0.5"
 DEFAULT_REPO = "earsokchan/Develop-printer"
 API_URL = "https://api.github.com/repos/{repo}/releases/latest"
 
@@ -122,12 +124,30 @@ def _mount_dmg(path: str) -> str:
     raise RuntimeError("Could not mount downloaded DMG.")
 
 
+def _resolve_target_app() -> str:
+    """Return the .app bundle to replace on update (defaults to /Applications/POS 80C.app)."""
+    default_app = "/Applications/POS 80C.app"
+    if not getattr(sys, "frozen", False):
+        return default_app
+    exe = os.path.realpath(sys.executable)
+    marker = ".app/Contents/MacOS/"
+    if marker in exe:
+        running_app = exe.split(marker, 1)[0] + ".app"
+        parent = os.path.dirname(running_app)
+        if not running_app.startswith("/Volumes/") and os.access(parent, os.W_OK):
+            return running_app
+    return default_app
+
+
 def apply_update(download_url: str) -> dict:
     if not download_url or not download_url.startswith("http"):
         raise RuntimeError("No DMG download URL available for this release.")
 
     tmpdir = tempfile.mkdtemp(prefix="pos80c_update_")
     dmg_path = os.path.join(tmpdir, "POS 80C.dmg")
+    target_app = _resolve_target_app()
+    new_app = os.path.join(os.path.dirname(target_app), ".POS 80C.new.app")
+    old_pid = os.getpid()
     try:
         _download(download_url, dmg_path)
         mount = _mount_dmg(dmg_path)
@@ -135,7 +155,6 @@ def apply_update(download_url: str) -> dict:
             src_app = os.path.join(mount, "POS 80C.app")
             if not os.path.isdir(src_app):
                 raise RuntimeError("POS 80C.app not found inside the downloaded DMG.")
-            new_app = "/Applications/POS 80C.new.app"
             if os.path.exists(new_app):
                 shutil.rmtree(new_app)
             shutil.copytree(src_app, new_app, symlinks=True)
@@ -143,20 +162,80 @@ def apply_update(download_url: str) -> dict:
             subprocess.run(["hdiutil", "detach", mount], capture_output=True, timeout=30)
 
         helper = os.path.join(tmpdir, "finish_update.sh")
+        q_app = shlex.quote(target_app)
+        q_new = shlex.quote(new_app)
+        q_tmp = shlex.quote(tmpdir)
         with open(helper, "w", encoding="utf-8") as f:
             f.write(f"""#!/bin/sh
-sleep 2
-APP="/Applications/POS 80C.app"
-NEW="{new_app}"
-rm -rf "$APP"
-mv "$NEW" "$APP"
+OLD_PID={old_pid}
+APP={q_app}
+NEW={q_new}
+WORK_DIR={q_tmp}
+LOG="/tmp/pos80c_update.log"
+echo "[$(date)] Updating POS 80C (old pid=$OLD_PID) -> $APP" > "$LOG"
+
+# Close the old running version gracefully first
+osascript -e 'tell application id "com.tsdsolution.pos80c" to quit' >> "$LOG" 2>&1 || true
+if [ -n "$OLD_PID" ]; then
+  kill -TERM "$OLD_PID" 2>/dev/null || true
+  i=0
+  while kill -0 "$OLD_PID" 2>/dev/null && [ "$i" -lt 20 ]; do
+    sleep 0.4
+    i=$((i + 1))
+  done
+  if kill -0 "$OLD_PID" 2>/dev/null; then
+    echo "[$(date)] Force closing old PID $OLD_PID" >> "$LOG"
+    kill -9 "$OLD_PID" 2>/dev/null || true
+    sleep 0.5
+  fi
+fi
+
+# Ensure no old instance of this app binary remains running
+pkill -f "$APP/Contents/MacOS/POS 80C" 2>/dev/null || true
+sleep 0.5
+
+# Safely swap old bundle with the new bundle (with rollback on error)
+if [ -d "$NEW" ]; then
+  BACKUP="${{APP}}.bak"
+  rm -rf "$BACKUP"
+  if [ -d "$APP" ]; then
+    mv "$APP" "$BACKUP"
+  fi
+  if mv "$NEW" "$APP"; then
+    rm -rf "$BACKUP"
+  else
+    [ -d "$BACKUP" ] && mv "$BACKUP" "$APP"
+    echo "[$(date)] ERROR: failed to move $NEW to $APP" >> "$LOG"
+    rm -rf "$WORK_DIR"
+    exit 1
+  fi
+else
+  echo "[$(date)] ERROR: staged app $NEW not found" >> "$LOG"
+  rm -rf "$WORK_DIR"
+  exit 1
+fi
+
 xattr -cr "$APP" 2>/dev/null || true
-codesign --force --deep --sign - "$APP" 2>/dev/null || true
-open -n "$APP"
+codesign --force --deep --sign - "$APP" >> "$LOG" 2>&1 || true
+
+# Launch the newly installed version
+sleep 0.5
+open "$APP" >> "$LOG" 2>&1 || open -n "$APP" >> "$LOG" 2>&1 || true
+echo "[$(date)] Launched updated $APP" >> "$LOG"
+rm -rf "$WORK_DIR"
 """)
         os.chmod(helper, 0o755)
-        subprocess.Popen(["/bin/sh", helper], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return {"ok": True, "message": "Update downloaded. Installing and restarting POS 80C..."}
+        subprocess.Popen(
+            ["/bin/sh", helper],
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+        )
+        return {"ok": True, "message": "Update downloaded. Closing old version and opening new version..."}
     except Exception:
+        if os.path.exists(new_app):
+            shutil.rmtree(new_app, ignore_errors=True)
         shutil.rmtree(tmpdir, ignore_errors=True)
         raise

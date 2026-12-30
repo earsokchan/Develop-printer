@@ -8,6 +8,8 @@ USB is the default connection mode.
 import os
 import subprocess
 import sys
+import threading
+import time
 
 if "--cups-backend" in sys.argv:
     import cups_backend
@@ -165,7 +167,17 @@ class PrinterApi:
 
     def apply_update(self, download_url: str) -> dict:
         try:
-            return updater.apply_update(download_url)
+            result = updater.apply_update(download_url)
+            if result.get("ok") and self._window is not None:
+                def _quit_soon():
+                    time.sleep(0.8)
+                    try:
+                        self._window.destroy()
+                    except Exception:
+                        pass
+                    os._exit(0)
+                threading.Thread(target=_quit_soon, daemon=True).start()
+            return result
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
