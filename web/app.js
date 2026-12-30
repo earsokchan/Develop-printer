@@ -260,6 +260,12 @@ function showUpdateModal(info) {
 
 async function doUpdate() {
   if (!updateInfo || !updateInfo.download_url) {
+    try {
+      const fresh = await callApi('check_update');
+      applyUpdateInfo(fresh, true);
+    } catch (_) {}
+  }
+  if (!updateInfo || !updateInfo.download_url) {
     toast('No DMG download available in this release.', 'error');
     return;
   }
@@ -290,6 +296,7 @@ const AUTO_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const FOCUS_CHECK_COOLDOWN_MS = 5 * 60 * 1000;
 
 function applyUpdateInfo(info, silent) {
+  updateInfo = info;
   $('currentVersion').textContent = info.current_version || '—';
   $('latestVersion').textContent = info.latest_version || info.current_version || '—';
   $('updateNotes').textContent = info.notes || info.error || '';
