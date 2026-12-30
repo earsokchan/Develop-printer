@@ -83,4 +83,4 @@ To publish a new version:
 2. Rebuild `POS 80C.dmg` (see Build from source + DMG steps).
 3. Create a GitHub Release tagged `v<version>` and attach `POS 80C.dmg`.
 
-The default repository is `TSD-Solution/POS-80C` (change it in **Updates → GitHub Repository** inside the app, or set `POS80C_UPDATE_REPO`).
+The default repository is `earsokchan/Develop-printer` (change it in **Updates → GitHub Repository** inside the app, or set `POS80C_UPDATE_REPO`).

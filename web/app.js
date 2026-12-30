@@ -326,7 +326,7 @@ async function init() {
   try {
     const data = await callApi('get_config');
     const keep = applyConfig(data.config);
-    $('updateRepo').value = data.config.update_repo || 'TSD-Solution/POS-80C';
+    $('updateRepo').value = data.config.update_repo || 'earsokchan/Develop-printer';
     await refreshPorts();
     if (keep && keep !== 'USBxx') $('usbPort').value = keep;
     applyUsbSelection();
