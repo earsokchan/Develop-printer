@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 let currentMode = 'usb';
+let updateInfo = null;
 
 function log(msg, kind = '') {
   const box = $('logBox');
@@ -151,7 +152,8 @@ document.querySelectorAll('.nav').forEach(btn => {
     const titles = {
       setup: ['Printer Setup', 'Configure how your Mac connects to the POS-80C printer'],
       driver: ['Install Driver', 'Install the POS 80C macOS printer driver like the Windows EXE'],
-      print: ['Print / Test', 'Send test pages, text, images, and drawer/cut commands']
+      print: ['Print / Test', 'Send test pages, text, images, and drawer/cut commands'],
+      updates: ['Updates', 'Check for and install new versions of POS 80C']
     };
     $('viewTitle').textContent = titles[view][0];
     $('viewSub').textContent = titles[view][1];
@@ -245,14 +247,93 @@ $('uninstallDriver').addEventListener('click', async () => {
   }
 });
 
+function showUpdateModal(info) {
+  updateInfo = info;
+  $('modalCurrent').textContent = info.current_version;
+  $('modalLatest').textContent = info.latest_version;
+  $('modalNotes').textContent = info.notes || info.release_name || 'A new version of POS 80C is available.';
+  $('updateStatusText').textContent = '';
+  $('updateProgress').classList.remove('show');
+  $('updateModal').classList.add('show');
+  $('updateDot').classList.add('show');
+}
+
+async function doUpdate() {
+  if (!updateInfo || !updateInfo.download_url) {
+    toast('No DMG download available in this release.', 'error');
+    return;
+  }
+  $('updateNow').disabled = true;
+  $('updateLater').disabled = true;
+  $('updateProgress').classList.add('show');
+  $('updateStatusText').textContent = 'Downloading and installing update...';
+  setStatus('Updating...');
+  try {
+    const data = await callApi('apply_update', updateInfo.download_url);
+    log(data.message, 'ok');
+    toast(data.message, 'ok');
+    $('updateStatusText').textContent = 'Restarting POS 80C...';
+  } catch (e) {
+    log('Update: ' + e.message, 'error');
+    toast(e.message, 'error');
+    $('updateStatusText').textContent = e.message;
+    $('updateNow').disabled = false;
+    $('updateLater').disabled = false;
+    $('updateProgress').classList.remove('show');
+    setStatus('Error');
+  }
+}
+
+function applyUpdateInfo(info, silent) {
+  $('currentVersion').textContent = info.current_version || '—';
+  $('latestVersion').textContent = info.latest_version || info.current_version || '—';
+  $('updateNotes').textContent = info.notes || info.error || '';
+  $('updateNowBtn').style.display = info.update_available ? '' : 'none';
+  if (info.update_available) {
+    $('updateDot').classList.add('show');
+    if (!sessionStorage.getItem('pos80c_dismissed_' + info.latest_version)) showUpdateModal(info);
+  } else {
+    $('updateDot').classList.remove('show');
+    if (!silent) toast('POS 80C is up to date (' + (info.current_version || '') + ').', 'ok');
+  }
+}
+
+async function checkForUpdates(silent = false) {
+  try {
+    const info = await callApi('check_update');
+    applyUpdateInfo(info, silent);
+    if (info.error && !silent) toast(info.error, 'error');
+    if (info.update_available && !silent) log('New version available: ' + info.latest_version, 'ok');
+  } catch (e) { if (!silent) toast(e.message, 'error'); }
+}
+
+$('checkUpdates').addEventListener('click', () => checkForUpdates(false));
+$('updateNowBtn').addEventListener('click', doUpdate);
+$('updateNow').addEventListener('click', doUpdate);
+$('updateLater').addEventListener('click', () => {
+  if (updateInfo) sessionStorage.setItem('pos80c_dismissed_' + updateInfo.latest_version, '1');
+  $('updateModal').classList.remove('show');
+});
+$('saveUpdateRepo').addEventListener('click', async () => {
+  try {
+    const data = await callApi('set_update_repo', $('updateRepo').value.trim());
+    toast('Update repository saved: ' + data.repo, 'ok');
+    checkForUpdates(false);
+  } catch (e) { toast(e.message, 'error'); }
+});
+
 async function init() {
   try {
     const data = await callApi('get_config');
     const keep = applyConfig(data.config);
+    $('updateRepo').value = data.config.update_repo || 'TSD-Solution/POS-80C';
     await refreshPorts();
     if (keep && keep !== 'USBxx') $('usbPort').value = keep;
     applyUsbSelection();
+    const ver = await callApi('get_version');
+    $('currentVersion').textContent = ver.version;
     log('Ready. USB is default. Select a USB port and click Save Config.', 'ok');
+    checkForUpdates(true);
   } catch (e) { log('Init error: ' + e.message, 'error'); }
 }
 

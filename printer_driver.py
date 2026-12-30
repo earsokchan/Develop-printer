@@ -22,6 +22,7 @@ DEFAULT_CONFIG = {
     "cups_printer_name": "",
     "paper_width_mm": 80,
     "chars_per_line": 48,
+    "update_repo": "TSD-Solution/POS-80C",
 }
 
 

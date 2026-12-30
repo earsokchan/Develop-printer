@@ -73,3 +73,14 @@ This runs the macOS equivalent of `POS Printer Driver V8.03.exe`:
 - Creates and enables the system printer queue **POS 80C** (80mm, 203dpi), visible in System Settings → Printers & Scanners and usable by any macOS app
 
 macOS will prompt for your administrator password (native dialog). Use **Uninstall** to remove the queue and backend.
+
+## Auto Updates (GitHub Releases)
+
+POS 80C checks for updates on launch and shows a popup when a newer version is published. Click **Update Now** to download the latest `POS 80C.dmg` from GitHub Releases and replace the app automatically.
+
+To publish a new version:
+1. Bump `CURRENT_VERSION` in `updater.py`.
+2. Rebuild `POS 80C.dmg` (see Build from source + DMG steps).
+3. Create a GitHub Release tagged `v<version>` and attach `POS 80C.dmg`.
+
+The default repository is `TSD-Solution/POS-80C` (change it in **Updates → GitHub Repository** inside the app, or set `POS80C_UPDATE_REPO`).

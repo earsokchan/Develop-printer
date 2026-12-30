@@ -21,6 +21,7 @@
     <button class="nav active" data-view="setup"><span class="ico">⚙</span> Printer Setup</button>
     <button class="nav" data-view="driver"><span class="ico">⬇</span> Install Driver</button>
     <button class="nav" data-view="print"><span class="ico">🖨</span> Print / Test</button>
+    <button class="nav" data-view="updates"><span class="ico">⬆</span> Updates <span class="nav-dot" id="updateDot"></span></button>
     <div class="sidebar-foot">
       <div class="txt"><span class="status-dot"></span><span id="sideStatus">Ready</span></div>
     </div>
@@ -196,6 +197,31 @@ Thank you!</textarea>
       </div>
     </section>
 
+    <!-- UPDATES VIEW -->
+    <section class="view" id="view-updates">
+      <div class="card">
+        <div class="card-head"><h2>App Updates</h2><p>Check GitHub Releases for a newer version of POS 80C</p></div>
+        <div class="status-grid">
+          <div class="stat"><span class="stat-label">Installed Version</span><span class="stat-value" id="currentVersion">—</span></div>
+          <div class="stat"><span class="stat-label">Latest Version</span><span class="stat-value" id="latestVersion">—</span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="field" style="margin-bottom:14px">
+          <label for="updateRepo">GitHub Repository (owner/repo)</label>
+          <div class="input-row">
+            <input id="updateRepo" placeholder="TSD-Solution/POS-80C">
+            <button class="btn small" id="saveUpdateRepo">Save</button>
+          </div>
+          <span class="hint">Publish a GitHub Release with a <code>POS 80C.dmg</code> asset to enable one-click updates.</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" id="checkUpdates">Check for Updates</button>
+          <button class="btn" id="updateNowBtn" style="display:none">Update Now</button>
+        </div>
+        <div id="updateNotes" class="hint" style="margin-top:14px; white-space:pre-wrap"></div>
+      </div>
+    </section>
+
     <div class="card">
       <div class="card-head"><h2>Activity Log</h2></div>
       <div class="log" id="logBox"></div>
@@ -205,6 +231,23 @@ Thank you!</textarea>
 
 <input type="file" id="imageFile" accept="image/*" style="display:none">
 <div class="toast-wrap" id="toasts"></div>
+
+<div class="modal-overlay" id="updateModal">
+  <div class="modal">
+    <img class="modal-logo" src="/logo.png" alt="POS 80C">
+    <div class="modal-tag">NEW VERSION AVAILABLE</div>
+    <h2>Update POS 80C</h2>
+    <p class="modal-sub">Version <b id="modalCurrent">—</b> → <b id="modalLatest">—</b></p>
+    <div class="modal-notes" id="modalNotes"></div>
+    <div class="progress" id="updateProgress"><div class="progress-bar" id="updateProgressBar"></div></div>
+    <div class="modal-actions">
+      <button class="btn" id="updateLater">Later</button>
+      <button class="btn primary" id="updateNow">Update Now</button>
+    </div>
+    <div class="hint" id="updateStatusText" style="text-align:center; margin-top:10px"></div>
+  </div>
+</div>
+
 <script src="/app.js"></script>
 </body>
 </html>

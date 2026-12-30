@@ -168,6 +168,24 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); box-sh
 .log .line.ok { color: #6ee7b7; }
 .log-time { color: #64748b; margin-right: 8px; }
 
+/* Updates modal */
+.nav-dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); margin-left: auto; }
+.nav-dot.show { display: inline-block; }
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+.modal-overlay.show { display: flex; }
+.modal { background: #fff; border-radius: 18px; box-shadow: 0 24px 70px rgba(0,0,0,.28); padding: 30px; width: 100%; max-width: 440px; text-align: center; }
+.modal-logo { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; margin-bottom: 14px; }
+.modal-tag { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--primary); background: var(--primary-soft); padding: 5px 10px; border-radius: 999px; margin-bottom: 10px; }
+.modal h2 { margin: 0; font-size: 21px; }
+.modal-sub { margin: 8px 0 16px; font-size: 13px; color: var(--muted); }
+.modal-notes { text-align: left; font-size: 12px; color: #374151; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; max-height: 160px; overflow-y: auto; white-space: pre-wrap; }
+.modal-actions { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+.modal-actions .btn { flex: 1; }
+.progress { display: none; height: 7px; background: var(--border); border-radius: 999px; overflow: hidden; margin-top: 16px; }
+.progress.show { display: block; }
+.progress-bar { height: 100%; width: 30%; background: var(--primary); border-radius: 999px; animation: slide 1.1s ease-in-out infinite; }
+@keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
+
 /* Driver status */
 .status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .stat { background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; }

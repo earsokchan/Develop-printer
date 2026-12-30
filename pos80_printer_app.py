@@ -27,6 +27,7 @@ os.environ["POS80C_CONFIG_PATH"] = os.path.join(CONFIG_DIR, "printer_config.json
 import webview  # noqa: E402
 
 import driver_installer  # noqa: E402
+import updater  # noqa: E402
 from printer_driver import (  # noqa: E402
     PrinterDriver,
     load_config,
@@ -150,6 +151,27 @@ class PrinterApi:
         try:
             subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.printfax"], check=False)
             return {"ok": True, "message": "Opened Printers & Scanners."}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def get_version(self) -> dict:
+        return {"ok": True, "version": updater.CURRENT_VERSION, "repo": updater.get_update_repo()}
+
+    def check_update(self, repo: str = None) -> dict:
+        try:
+            return updater.check_update(repo)
+        except Exception as e:
+            return {"ok": True, "update_available": False, "error": str(e)}
+
+    def apply_update(self, download_url: str) -> dict:
+        try:
+            return updater.apply_update(download_url)
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def set_update_repo(self, repo: str) -> dict:
+        try:
+            return updater.set_update_repo(repo)
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
