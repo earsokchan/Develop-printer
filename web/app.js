@@ -322,10 +322,15 @@ function setDriverBanner(s) {
   const ico = $('driverBannerIco');
   const count = [s.installed, s.ppd_installed, s.filter_installed, s.backend_installed].filter(Boolean).length;
 
-  if (count === 4) {
+  if (count === 4 && s.using_legacy_backend) {
+    banner.className = 'driver-banner partial';
+    title.textContent = 'Driver Update Recommended';
+    sub.textContent = 'Click Install Driver to upgrade to the universal raster filter and native macOS USB backend.';
+    ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+  } else if (count === 4) {
     banner.className = 'driver-banner ok';
     title.textContent = 'Driver Installed & Ready';
-    sub.textContent = `Queue "${s.printer_name || 'POS 80C'}" is active and ready for macOS apps.`;
+    sub.textContent = `Queue "${s.display_name || s.printer_name || 'POS 80C'}" (${s.printer_name || 'POS_80C'}) is active and ready for macOS apps.`;
     ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
   } else if (count > 0) {
     banner.className = 'driver-banner partial';
@@ -379,13 +384,13 @@ $('installDriver').addEventListener('click', async (e) => {
     const data = await callApi('install_driver', collectConfig());
     log(data.message, 'ok');
     toast(data.message, 'ok');
-    await refreshDriverStatus();
     setStatus('Ready', 'ready');
   } catch (err) {
     log('Install driver: ' + err.message, 'error');
     toast(err.message, 'error');
     setStatus('Error', 'error');
   } finally {
+    await refreshDriverStatus();
     btn.disabled = false;
   }
 });
@@ -397,13 +402,13 @@ $('uninstallDriver').addEventListener('click', async (e) => {
     const data = await callApi('uninstall_driver');
     log(data.message, 'ok');
     toast(data.message, 'ok');
-    await refreshDriverStatus();
     setStatus('Ready', 'ready');
   } catch (err) {
     log('Uninstall driver: ' + err.message, 'error');
     toast(err.message, 'error');
     setStatus('Error', 'error');
   } finally {
+    await refreshDriverStatus();
     btn.disabled = false;
   }
 });
@@ -545,7 +550,7 @@ async function init() {
     applyUsbSelection();
 
     const ver = await callApi('get_version');
-    const vText = ver.version || '1.0.6';
+    const vText = ver.version || '1.0.7';
     $('currentVersion').textContent = vText;
     $('sidebarVersion').textContent = 'v' + vText;
     $('aboutVersion').textContent = 'v' + vText;

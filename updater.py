@@ -16,7 +16,7 @@ import urllib.request
 
 from printer_driver import load_config
 
-CURRENT_VERSION = "1.0.6"
+CURRENT_VERSION = "1.0.7"
 DEFAULT_REPO = "earsokchan/Develop-printer"
 API_URL = "https://api.github.com/repos/{repo}/releases/latest"
 
@@ -128,7 +128,7 @@ def check_update(repo: str = None) -> dict:
         if e.code == 404:
             msg = (
                 f"No published GitHub Release found in {repo}. "
-                "Publish a Release (e.g. v1.0.6) with POS 80C.dmg attached, then check again."
+                "Publish a Release (e.g. v1.0.7) with POS 80C.dmg attached, then check again."
             )
         else:
             msg = f"Could not check updates: HTTP Error {e.code}: {e.reason}"

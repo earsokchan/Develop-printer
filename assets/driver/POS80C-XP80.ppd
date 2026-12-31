@@ -9,7 +9,7 @@
 *cupsVersion:           1.1
 *cupsManualCopies:      True
 *cupsModelNumber:       80
-*cupsFilter:            "application/vnd.cups-raster 0 rastertosnailep-xprinter"
+*cupsFilter:            "application/vnd.cups-raster 0 rastertopos80c"
 *ModelName:             "XP-80"
 *ShortNickName:         "XP-80"
 *NickName:              "XP-80"
@@ -49,7 +49,7 @@
 *ImageableArea X72MMY297MM:         "0.0 0.0 204.0 842.0"
 *ImageableArea X72MMY3276MM:        "0.0 0.0 204.0 9282.0"
 
-*DefaultPaperDimension: X72MMY200MM
+*DefaultPaperDimension: X72MMY210MM
 
 *PaperDimension X72MMY210MM:        "204 595"
 *PaperDimension X72MMY297MM:        "204 842"

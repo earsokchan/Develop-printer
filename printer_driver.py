@@ -72,15 +72,93 @@ def _normalize_hex_id(value: str) -> str:
     return s
 
 
+def _find_libusb_backend():
+    """Find a working libusb1 backend, preferring bundled libusb-package then .app/Homebrew paths."""
+    import sys
+
+    try:
+        import libusb_package
+        backend = libusb_package.get_libusb1_backend()
+        if backend is not None:
+            return backend
+    except Exception:
+        pass
+
+    try:
+        import usb.backend.libusb1
+    except ImportError:
+        return None
+
+    candidates = []
+    if getattr(sys, "frozen", False):
+        base = getattr(sys, "_MEIPASS", "")
+        if base:
+            candidates.extend([
+                os.path.join(base, "libusb_package", "libusb-1.0.dylib"),
+                os.path.join(base, "libusb-1.0.dylib"),
+                os.path.join(base, "lib", "libusb-1.0.dylib"),
+            ])
+        exe_dir = os.path.dirname(os.path.realpath(sys.executable))
+        candidates.extend([
+            os.path.join(exe_dir, "..", "Frameworks", "libusb-1.0.dylib"),
+            os.path.join(exe_dir, "..", "Resources", "libusb_package", "libusb-1.0.dylib"),
+            os.path.join(exe_dir, "..", "Resources", "libusb-1.0.dylib"),
+        ])
+
+    candidates.extend([
+        "/opt/homebrew/opt/libusb/lib/libusb-1.0.dylib",
+        "/opt/homebrew/lib/libusb-1.0.dylib",
+        "/usr/local/opt/libusb/lib/libusb-1.0.dylib",
+        "/usr/local/lib/libusb-1.0.dylib",
+    ])
+
+    for path in candidates:
+        if path and os.path.exists(path):
+            backend = usb.backend.libusb1.get_backend(find_library=lambda _, p=path: p)
+            if backend is not None:
+                return backend
+
+    return usb.backend.libusb1.get_backend()
+
+
+def _detect_usb_endpoints(dev, fallback_in: int, fallback_out: int) -> tuple:
+    """Return valid (in_ep, out_ep) for the USB device, preferring configured endpoints if present."""
+    try:
+        import usb.util
+        in_eps = []
+        out_eps = []
+        for cfg in dev:
+            for intf in cfg:
+                for ep in intf:
+                    direction = usb.util.endpoint_direction(ep.bEndpointAddress)
+                    if direction == usb.util.ENDPOINT_IN:
+                        in_eps.append(ep.bEndpointAddress)
+                    elif direction == usb.util.ENDPOINT_OUT:
+                        out_eps.append(ep.bEndpointAddress)
+        out_ep = fallback_out if fallback_out in out_eps else (out_eps[0] if out_eps else fallback_out)
+        in_ep = fallback_in if fallback_in in in_eps else (in_eps[0] if in_eps else fallback_in)
+        return in_ep, out_ep
+    except Exception:
+        return fallback_in, fallback_out
+
+
 class PrinterDriver:
     def __init__(self, config: Optional[dict] = None):
         self.config = config or load_config()
         self._printer = None
 
+    def close(self):
+        if self._printer is not None:
+            try:
+                self._printer.close()
+            except Exception:
+                pass
+            self._printer = None
+
     def update_config(self, config: dict):
+        self.close()
         self.config = config
         save_config(config)
-        self._printer = None
 
     def _get_escpos_printer(self):
         if self._printer is not None:
@@ -109,7 +187,33 @@ class PrinterDriver:
             product = _parse_int(str(product_raw))
             in_ep = _parse_int(self.config.get("usb_in_ep", "0x81"))
             out_ep = _parse_int(self.config.get("usb_out_ep", "0x03"))
-            self._printer = Usb(vendor, product, in_ep=in_ep, out_ep=out_ep, timeout=0)
+
+            backend = _find_libusb_backend()
+            if backend is None:
+                raise RuntimeError(
+                    "Direct USB printing requires libusb, which was not found. "
+                    "Reinstall the latest POS 80C app or install via Homebrew: brew install libusb "
+                    "(or switch to CUPS mode using POS_80C)."
+                )
+
+            import usb.core
+            dev = usb.core.find(idVendor=vendor, idProduct=product, backend=backend)
+            if dev is None:
+                raise RuntimeError(
+                    f"USB printer ({hex(vendor)}:{hex(product)}) not found. Check the USB cable and selected port."
+                )
+            in_ep, out_ep = _detect_usb_endpoints(dev, in_ep, out_ep)
+
+            printer = Usb(
+                vendor,
+                product,
+                usb_args={"backend": backend},
+                in_ep=in_ep,
+                out_ep=out_ep,
+                timeout=5000,
+            )
+            printer.open(raise_not_found=True)
+            self._printer = printer
         elif ctype == "serial":
             port = self.config.get("serial_port", "/dev/tty.usbserial-0001")
             baudrate = int(self.config.get("serial_baudrate", 9600))
@@ -130,15 +234,19 @@ class PrinterDriver:
                 return "CUPS mode selected but no printer name set and no printers detected."
             return f"CUPS mode ready. Printer: {name}"
 
-        p = self._get_escpos_printer()
-        if ctype == "network":
-            return f"Connected to network printer {self.config.get('network_ip')}:{self.config.get('network_port')}"
-        if ctype == "usb":
-            port = self.config.get("usb_port", "USBxx")
-            return f"USB printer opened successfully ({port}, VID={self.config.get('usb_vendor_id')}, PID={self.config.get('usb_product_id')})."
-        if ctype == "serial":
-            return f"Serial printer opened on {self.config.get('serial_port')}."
-        return "Connected."
+        try:
+            self._get_escpos_printer()
+            if ctype == "network":
+                return f"Connected to network printer {self.config.get('network_ip')}:{self.config.get('network_port')}"
+            if ctype == "usb":
+                port = self.config.get("usb_port", "USBxx")
+                return f"USB printer opened successfully ({port}, VID={self.config.get('usb_vendor_id')}, PID={self.config.get('usb_product_id')})."
+            if ctype == "serial":
+                return f"Serial printer opened on {self.config.get('serial_port')}."
+            return "Connected."
+        finally:
+            if ctype == "usb":
+                self.close()
 
     def _print_text_cups(self, text: str) -> str:
         printer_name = self.config.get("cups_printer_name", "").strip()
@@ -174,33 +282,37 @@ class PrinterDriver:
 
         p = self._get_escpos_printer()
         try:
-            p.set(align="left", font="a", width=1, height=1)
-        except Exception:
-            pass
-
-        lines = text.splitlines() or [text]
-        for line in lines:
-            p.text(line + "\n")
-
-        if open_drawer:
             try:
-                p.cashdraw(2)
+                p.set(align="left", font="a", width=1, height=1)
             except Exception:
+                pass
+
+            lines = text.splitlines() or [text]
+            for line in lines:
+                p.text(line + "\n")
+
+            if open_drawer:
                 try:
-                    p._raw(b"\x1b\x70\x00\x19\xfa")
+                    p.cashdraw(2)
                 except Exception:
-                    pass
+                    try:
+                        p._raw(b"\x1b\x70\x00\x19\xfa")
+                    except Exception:
+                        pass
 
-        if cut:
-            try:
-                p.cut()
-            except Exception:
+            if cut:
                 try:
-                    p.text("\n\n\n\n")
                     p.cut()
                 except Exception:
-                    pass
-        return "Print job sent successfully."
+                    try:
+                        p.text("\n\n\n\n")
+                        p.cut()
+                    except Exception:
+                        pass
+            return "Print job sent successfully."
+        finally:
+            if ctype == "usb":
+                self.close()
 
     def print_test_page(self) -> str:
         width = int(self.config.get("chars_per_line", 48))
@@ -240,11 +352,15 @@ class PrinterDriver:
             raise RuntimeError("Paper cut is not supported in CUPS mode. Use Network/USB/Serial ESC/POS mode.")
         p = self._get_escpos_printer()
         try:
-            p.cut()
-        except Exception:
-            p.text("\n\n\n\n")
-            p.cut()
-        return "Cut command sent."
+            try:
+                p.cut()
+            except Exception:
+                p.text("\n\n\n\n")
+                p.cut()
+            return "Cut command sent."
+        finally:
+            if ctype == "usb":
+                self.close()
 
     def open_cash_drawer(self) -> str:
         ctype = self.config.get("connection_type", "network")
@@ -252,10 +368,14 @@ class PrinterDriver:
             raise RuntimeError("Cash drawer is not supported in CUPS mode. Use Network/USB/Serial ESC/POS mode.")
         p = self._get_escpos_printer()
         try:
-            p.cashdraw(2)
-        except Exception:
-            p._raw(b"\x1b\x70\x00\x19\xfa")
-        return "Cash drawer command sent."
+            try:
+                p.cashdraw(2)
+            except Exception:
+                p._raw(b"\x1b\x70\x00\x19\xfa")
+            return "Cash drawer command sent."
+        finally:
+            if ctype == "usb":
+                self.close()
 
     def print_image(self, image_path: str, cut: bool = True) -> str:
         if not image_path or not os.path.exists(image_path):
@@ -277,15 +397,19 @@ class PrinterDriver:
 
         p = self._get_escpos_printer()
         try:
-            p.image(image_path)
-        except Exception as e:
-            raise RuntimeError(f"Image print failed: {e}") from e
-        if cut:
             try:
-                p.cut()
-            except Exception:
-                pass
-        return "Image print job sent."
+                p.image(image_path)
+            except Exception as e:
+                raise RuntimeError(f"Image print failed: {e}") from e
+            if cut:
+                try:
+                    p.cut()
+                except Exception:
+                    pass
+            return "Image print job sent."
+        finally:
+            if ctype == "usb":
+                self.close()
 
 
 def _now_str() -> str:

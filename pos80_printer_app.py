@@ -106,7 +106,7 @@ class PrinterApi:
             message = _run_action(payload or {})
             return {"ok": True, "message": message}
         except Exception as e:
-            return {"ok": False, "error": str(e)}
+            return {"ok": False, "error": str(e) or type(e).__name__}
 
     def pick_image(self) -> dict:
         if self._window is None:
