@@ -593,7 +593,7 @@ async function init() {
     applyUsbSelection();
 
     const ver = await callApi('get_version');
-    const vText = ver.version || '1.0.7';
+    const vText = ver.version || '1.0.8';
     $('currentVersion').textContent = vText;
     $('sidebarVersion').textContent = 'v' + vText;
     $('aboutVersion').textContent = 'v' + vText;

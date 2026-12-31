@@ -2,7 +2,7 @@
 
 A native macOS desktop utility (PyWebView / WKWebView) for configuring, installing the CUPS driver for, and printing to **POS-80C** thermal receipt printers — built as the macOS counterpart to the original Windows `POS Printer Driver V8.03.exe`.
 
-**Current Version:** `v1.0.7` · **Author:** [@earsokchan](https://www.earsokchan.dev) · **Supports:** macOS Intel (`x86_64`) & Apple Silicon (`arm64`)
+**Current Version:** `v1.0.8` · **Author:** [@earsokchan](https://www.earsokchan.dev) · **Supports:** macOS Intel (`x86_64`) & Apple Silicon (`arm64`)
 
 ---
 
