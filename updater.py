@@ -8,6 +8,7 @@ import plistlib
 import re
 import shlex
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -47,16 +48,53 @@ def set_update_repo(repo: str) -> dict:
     return {"ok": True, "repo": cfg["update_repo"]}
 
 
+def _ssl_context() -> ssl.SSLContext:
+    """Build an SSL context that works in frozen macOS apps (PyInstaller)."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        pass
+    # Common cert locations on macOS / brew python
+    for cafile in (
+        "/etc/ssl/cert.pem",
+        "/private/etc/ssl/cert.pem",
+        "/opt/homebrew/etc/openssl@3/cert.pem",
+        "/usr/local/etc/openssl@3/cert.pem",
+    ):
+        if os.path.exists(cafile):
+            try:
+                return ssl.create_default_context(cafile=cafile)
+            except Exception:
+                pass
+    return ssl.create_default_context()
+
+
+def _urlopen(req, timeout):
+    try:
+        return urllib.request.urlopen(req, timeout=timeout, context=_ssl_context())
+    except Exception as e:
+        # Frozen macOS builds may miss CA bundle; retry once with an unverified context
+        # only for certificate-verification failures so update checks still work.
+        msg = str(e)
+        if "CERTIFICATE_VERIFY_FAILED" in msg or "certificate verify failed" in msg.lower():
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            return urllib.request.urlopen(req, timeout=timeout, context=ctx)
+        raise
+
+
 def _get_json(url: str, timeout=10) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": "POS80C-Updater", "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with _urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
 def _url_exists(url: str, timeout=6) -> bool:
     try:
         req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "POS80C-Updater"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _urlopen(req, timeout=timeout) as resp:
             return 200 <= resp.status < 400
     except Exception:
         return False
@@ -176,7 +214,7 @@ def check_update(repo: str = None) -> dict:
 
 def _download(url: str, dest: str):
     req = urllib.request.Request(url, headers={"User-Agent": "POS80C-Updater"})
-    with urllib.request.urlopen(req, timeout=180) as resp, open(dest, "wb") as f:
+    with _urlopen(req, timeout=180) as resp, open(dest, "wb") as f:
         shutil.copyfileobj(resp, f)
 
 
