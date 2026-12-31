@@ -2,7 +2,7 @@
 
 A native macOS desktop utility (PyWebView / WKWebView) for configuring, installing the CUPS driver for, and printing to **POS-80C** thermal receipt printers — built as the macOS counterpart to the original Windows `POS Printer Driver V8.03.exe`.
 
-**Current Version:** `v1.0.8` · **Author:** [@earsokchan](https://www.earsokchan.dev) · **Supports:** macOS Intel (`x86_64`) & Apple Silicon (`arm64`)
+**Current Version:** `v1.0.9` · **Author:** [@earsokchan](https://www.earsokchan.dev) · **Supports:** macOS Intel (`x86_64`) & Apple Silicon (`arm64`)
 
 ---
 
@@ -17,6 +17,7 @@ A native macOS desktop utility (PyWebView / WKWebView) for configuring, installi
   - **CUPS** — print through an existing queue in **System Settings → Printers & Scanners**.
 - **Built-in macOS Driver Installer** — installs the Xprinter PPD, ESC/POS raster filters (`x86_64` & `arm64`), and a custom `pos80c://` CUPS backend, registering **POS 80C** so any macOS app can print to it.
 - **Print & Test Workspace** — one-click Test Page, Cut Paper, Cash Drawer kick pulse, Image printing (`PNG`, `JPG`, `BMP`, `GIF`), custom receipt text editor, toggle switches for cut/drawer actions, and a live `80 mm` / `58 mm` serrated thermal receipt preview.
+- **TSC TTP-244 Label Designer** — native macOS TSPL label editor with text, Code 128 barcode, QR, and image objects; drag-positioned preview; USB, Network TCP/IP, and CUPS raw-queue printing. The existing POS-80C receipt workflow remains unchanged.
 - **Architecture-Safe Auto Updates** — checks GitHub Releases automatically, downloads the DMG matching your Mac's CPU architecture (`arm64` or `x86_64`), verifies the binary with `lipo -archs` before replacing the app, and relaunches cleanly.
 
 ---
@@ -105,13 +106,14 @@ The default update repository is `earsokchan/Develop-printer`. You can change it
 .
 ├── pos80_printer_app.py          # Native macOS host (pywebview) & JS bridge API
 ├── printer_driver.py             # ESC/POS & CUPS printing + USB/Serial/CUPS discovery
+├── tsc_label_driver.py           # Native TSC/TSPL TTP-244 label generation and output
 ├── driver_installer.py           # Installs/uninstalls CUPS PPD, filter, backend & queue
 ├── cups_backend.py               # Custom pos80c:// CUPS backend entrypoint
 ├── updater.py                    # Arch-aware GitHub Releases check & safe self-updater
 ├── POS 80C.spec                  # PyInstaller bundle spec (version & Info.plist)
 ├── requirements.txt              # Python dependencies
 ├── web/
-│   ├── index.html                # App layout (Setup, Driver, Print & Test, Updates)
+│   ├── index.html                # App layout (Setup, Driver, Print & Test, Label Designer, Updates)
 │   ├── style.css                 # UI styling & live thermal paper preview
 │   ├── app.js                    # Frontend state, API calls, preview & update modal
 │   └── logo.png                  # UI brand icon

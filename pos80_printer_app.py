@@ -30,6 +30,7 @@ import webview  # noqa: E402
 
 import driver_installer  # noqa: E402
 import updater  # noqa: E402
+import tsc_label_driver  # noqa: E402
 from printer_driver import (  # noqa: E402
     PrinterDriver,
     load_config,
@@ -77,6 +78,19 @@ def _run_action(payload: dict) -> str:
     raise RuntimeError(f"Unknown action: {action}")
 
 
+def _run_label_action(payload: dict) -> str:
+    action = payload.get("action", "")
+    if action == "print_label":
+        cfg = load_config()
+        cfg.update(payload.get("config") or {})
+        return tsc_label_driver.print_label(cfg, payload.get("objects") or [])
+    if action == "preview_label":
+        cfg = payload.get("config") or {}
+        data = tsc_label_driver.build_tspl(cfg, payload.get("objects") or [])
+        return data.decode("utf-8", errors="replace")
+    raise RuntimeError(f"Unknown label action: {action}")
+
+
 class PrinterApi:
     def __init__(self):
         self._window = None
@@ -104,6 +118,13 @@ class PrinterApi:
     def run_action(self, payload: dict) -> dict:
         try:
             message = _run_action(payload or {})
+            return {"ok": True, "message": message}
+        except Exception as e:
+            return {"ok": False, "error": str(e) or type(e).__name__}
+
+    def run_label_action(self, payload: dict) -> dict:
+        try:
+            message = _run_label_action(payload or {})
             return {"ok": True, "message": message}
         except Exception as e:
             return {"ok": False, "error": str(e) or type(e).__name__}

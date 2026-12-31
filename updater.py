@@ -17,7 +17,7 @@ import urllib.request
 
 from printer_driver import load_config
 
-CURRENT_VERSION = "1.0.8"
+CURRENT_VERSION = "1.0.9"
 DEFAULT_REPO = "earsokchan/Develop-printer"
 API_URL = "https://api.github.com/repos/{repo}/releases/latest"
 

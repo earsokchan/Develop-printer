@@ -685,6 +685,16 @@ code {
 }
 .receipt-input:focus { background: #fff; }
 
+.label-toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.label-objects { display:flex; flex-direction:column; gap:6px; max-height:150px; overflow:auto; margin-bottom:12px; }
+.label-object { text-align:left; border:1px solid var(--border); background:#fff; border-radius:6px; padding:8px 10px; font-size:12px; }
+.label-object.selected { border-color:var(--primary); background:#eff6ff; }
+.label-editor { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.label-editor label,.label-settings label { display:flex; flex-direction:column; gap:5px; font-size:11px; color:var(--muted); }
+.label-stage { display:flex; justify-content:center; align-items:center; background:var(--surface-subtle); min-height:330px; padding:16px; }
+#labelCanvas { width:100%; max-width:500px; background:#fff; border-radius:4px; }
+.label-settings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:14px; }
+
 .switch-row {
   display: flex;
   flex-wrap: wrap;

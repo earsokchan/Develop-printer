@@ -75,8 +75,8 @@ app = BUNDLE(
     info_plist={
         'CFBundleName': 'POS 80C',
         'CFBundleDisplayName': 'POS 80C',
-        'CFBundleShortVersionString': '1.0.8',
-        'CFBundleVersion': '1.0.8',
+        'CFBundleShortVersionString': '1.0.9',
+        'CFBundleVersion': '1.0.9',
         'NSHumanReadableCopyright': 'Copyright © 2026 @earsokchan · www.earsokchan.dev',
     },
 )

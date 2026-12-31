@@ -2,6 +2,8 @@ const $ = (id) => document.getElementById(id);
 let currentMode = 'usb';
 let updateInfo = null;
 let logEntryCount = 0;
+let labelObjects = [];
+let selectedLabelObject = null;
 
 function log(msg, kind = '') {
   const box = $('logBox');
@@ -41,6 +43,115 @@ function setStatus(text, state = 'ready') {
   $('sideStatus').textContent = text;
   const dot = $('sideStatusDot');
   dot.className = 'status-dot' + (state === 'working' ? ' working' : state === 'error' ? ' error' : '');
+}
+
+function labelObjectData() {
+  const selected = labelObjects.find(o => o.id === selectedLabelObject);
+  if (!selected) return;
+  selected.x = Number($('labelObjX').value) || 0;
+  selected.y = Number($('labelObjY').value) || 0;
+  selected.data = $('labelObjData').value;
+  selected.width = Number($('labelObjWidth').value) || 200;
+  selected.height = Number($('labelObjHeight').value) || 80;
+  selected.scale_x = Number($('labelObjScaleX').value) || 1;
+  selected.scale_y = Number($('labelObjScaleY').value) || 1;
+  selected.human_readable = $('labelObjHuman').value === '1';
+  renderLabelCanvas();
+}
+
+function addLabelObject(type) {
+  const id = Date.now();
+  const obj = { id, type, x: 20, y: 20, data: type === 'text' ? 'TSD Solution' : '1234567890', width: 200, height: 80, scale_x: 2, scale_y: 2, human_readable: true };
+  labelObjects.push(obj);
+  selectedLabelObject = id;
+  renderLabelObjects();
+  renderLabelCanvas();
+}
+
+function renderLabelObjects() {
+  const box = $('labelObjects');
+  box.innerHTML = '';
+  labelObjects.forEach((o, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'label-object' + (o.id === selectedLabelObject ? ' selected' : '');
+    btn.textContent = `${i + 1}. ${o.type.toUpperCase()} · ${o.data || o.path || ''}`;
+    btn.onclick = () => {
+      selectedLabelObject = o.id;
+      $('labelObjX').value = o.x;
+      $('labelObjY').value = o.y;
+      $('labelObjData').value = o.data || '';
+      $('labelObjWidth').value = o.width || 200;
+      $('labelObjHeight').value = o.height || 80;
+      $('labelObjScaleX').value = o.scale_x || 1;
+      $('labelObjScaleY').value = o.scale_y || 1;
+      $('labelObjHuman').value = o.human_readable ? '1' : '0';
+      renderLabelObjects();
+    };
+    box.appendChild(btn);
+  });
+}
+
+function renderLabelCanvas() {
+  const canvas = $('labelCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle = '#94a3b8'; ctx.strokeRect(10,10,canvas.width-20,canvas.height-20);
+  labelObjects.forEach(o => {
+    const x = 10 + (o.x / 8), y = 10 + (o.y / 8);
+    ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#0f172a';
+    if (o.type === 'text') { ctx.font = `${Math.max(10, 10 * (o.scale_y || 1))}px sans-serif`; ctx.fillText(o.data || '', x, y + 20); }
+    if (o.type === 'barcode') { ctx.fillRect(x, y, Math.max(40, (o.width || 200)/4), 30); ctx.fillStyle='#fff'; ctx.fillRect(x+5,y+5,Math.max(30,(o.width||200)/4-10),20); }
+    if (o.type === 'qr') { ctx.strokeRect(x,y,40,40); ctx.fillRect(x+8,y+8,24,24); }
+    if (o.type === 'image') { ctx.strokeRect(x,y,Math.min(100,o.width||100),Math.min(60,o.height||60)); ctx.fillText('IMAGE',x+10,y+30); }
+  });
+  $('labelPreviewSize').textContent = `${$('labelWidth').value} × ${$('labelHeight').value} mm`;
+}
+
+let labelDrag = null;
+$('labelCanvas').addEventListener('mousedown', (e) => {
+  const rect = $('labelCanvas').getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * ($('labelCanvas').width / rect.width);
+  const my = (e.clientY - rect.top) * ($('labelCanvas').height / rect.height);
+  for (let i = labelObjects.length - 1; i >= 0; i--) {
+    const o = labelObjects[i];
+    const ox = 10 + o.x / 8, oy = 10 + o.y / 8;
+    if (mx >= ox - 5 && mx <= ox + 120 && my >= oy - 5 && my <= oy + 70) {
+      selectedLabelObject = o.id;
+      labelDrag = { offsetX: mx - ox, offsetY: my - oy };
+      renderLabelObjects(); renderLabelCanvas();
+      break;
+    }
+  }
+});
+$('labelCanvas').addEventListener('mousemove', (e) => {
+  if (!labelDrag) return;
+  const rect = $('labelCanvas').getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * ($('labelCanvas').width / rect.width);
+  const my = (e.clientY - rect.top) * ($('labelCanvas').height / rect.height);
+  const obj = labelObjects.find(o => o.id === selectedLabelObject);
+  if (!obj) return;
+  obj.x = Math.max(0, Math.round((mx - labelDrag.offsetX - 10) * 8));
+  obj.y = Math.max(0, Math.round((my - labelDrag.offsetY - 10) * 8));
+  $('labelObjX').value = obj.x; $('labelObjY').value = obj.y;
+  renderLabelCanvas();
+});
+window.addEventListener('mouseup', () => { labelDrag = null; });
+
+function labelConfig() {
+  return {
+    connection_type: currentMode,
+    network_ip: $('netIp').value,
+    network_port: $('netPort').value,
+    usb_vendor_id: $('usbVid').value,
+    usb_product_id: $('usbPid').value,
+    cups_printer_name: $('cupsPrinter').value,
+    label_width_mm: $('labelWidth').value,
+    label_height_mm: $('labelHeight').value,
+    label_gap_mm: $('labelGap').value,
+    label_dpi: $('labelDpi').value
+  };
 }
 
 async function callApi(name, ...args) {
@@ -265,12 +376,14 @@ document.querySelectorAll('.nav').forEach(btn => {
       setup: ['Printer Setup', 'Configure how your Mac connects to the POS-80C printer'],
       driver: ['Driver Installer', 'Install the POS 80C macOS CUPS driver, PPD, and backend'],
       print: ['Print & Test', 'Run quick actions, preview receipts, and print custom text or images'],
+      label: ['TSC Label Designer', 'Create and print TTP-244 TSPL labels with text, barcode, QR, and image objects'],
       updates: ['Updates', 'Check for new versions and view app information']
     };
     $('viewTitle').textContent = titles[view][0];
     $('viewSub').textContent = titles[view][1];
     if (view === 'driver') refreshDriverStatus();
     if (view === 'print') updateReceiptPreview();
+    if (view === 'label') renderLabelCanvas();
   });
 });
 
@@ -346,6 +459,35 @@ $('printImage').addEventListener('click', async (e) => {
 });
 $('openFolder').addEventListener('click', async () => {
   try { await callApi('open_folder'); } catch (e) { toast(e.message, 'error'); }
+});
+
+$('labelAddText').addEventListener('click', () => addLabelObject('text'));
+$('labelAddBarcode').addEventListener('click', () => addLabelObject('barcode'));
+$('labelAddQr').addEventListener('click', () => addLabelObject('qr'));
+$('labelAddImage').addEventListener('click', async () => {
+  try {
+    const data = await callApi('pick_image');
+    if (!data.path) return;
+    addLabelObject('image');
+    const obj = labelObjects.find(o => o.id === selectedLabelObject);
+    obj.path = data.path; obj.data = data.path;
+    renderLabelObjects(); renderLabelCanvas();
+  } catch (e) { toast(e.message, 'error'); }
+});
+['labelObjX','labelObjY','labelObjData','labelObjWidth','labelObjHeight','labelObjScaleX','labelObjScaleY','labelObjHuman'].forEach(id => $(id).addEventListener('input', labelObjectData));
+['labelWidth','labelHeight','labelGap','labelDpi'].forEach(id => $(id).addEventListener('input', renderLabelCanvas));
+$('labelPrint').addEventListener('click', async () => {
+  try {
+    const data = await callApi('run_label_action', { action: 'print_label', config: labelConfig(), objects: labelObjects });
+    log(data.message, 'ok'); toast(data.message, 'ok');
+  } catch (e) { log(e.message, 'error'); toast(e.message, 'error'); }
+});
+$('labelPreview').addEventListener('click', async () => {
+  try {
+    const data = await callApi('run_label_action', { action: 'preview_label', config: labelConfig(), objects: labelObjects });
+    log('TSPL preview generated (' + data.message.length + ' bytes)', 'ok');
+    toast('TSPL preview generated.', 'ok');
+  } catch (e) { toast(e.message, 'error'); }
 });
 
 // Driver Installer
