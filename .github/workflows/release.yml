@@ -10,6 +10,8 @@ on:
       - "printer_driver.py"
       - "cups_backend.py"
       - "driver_installer.py"
+      - "tsc_label_driver.py"
+      - "tsc_driver_installer.py"
       - "web/**"
       - "assets/**"
       - "POS 80C.spec"
@@ -85,9 +87,13 @@ jobs:
           elif gh release view "$TAG" >/dev/null 2>&1; then
             HAS_ARM=$(gh release view "$TAG" --json assets --jq '[.assets[].name | ascii_downcase | contains("arm64")] | any')
             HAS_X64=$(gh release view "$TAG" --json assets --jq '[.assets[].name | ascii_downcase | contains("x86_64")] | any')
-            if [ "$HAS_ARM" = "true" ] && [ "$HAS_X64" = "true" ]; then
+            RELEASE_COMMIT=$(gh release view "$TAG" --json body --jq .body | python3 -c 'import re,sys; m=re.search(r"(?im)^Build commit:\s*([0-9a-f]{7,40})\s*$", sys.stdin.read()); print(m.group(1).lower() if m else "")')
+            if [ "$HAS_ARM" = "true" ] && [ "$HAS_X64" = "true" ] && [ "$RELEASE_COMMIT" = "$GITHUB_SHA" ]; then
               echo "should_build=false" >> "$GITHUB_OUTPUT"
-              echo "Release $TAG already exists with both arm64 and x86_64 DMGs. Skipping."
+              echo "Release $TAG already matches commit $GITHUB_SHA. Skipping."
+            elif [ "$HAS_ARM" = "true" ] && [ "$HAS_X64" = "true" ]; then
+              echo "should_build=true" >> "$GITHUB_OUTPUT"
+              echo "Release $TAG has older build commit $RELEASE_COMMIT; rebuilding commit $GITHUB_SHA."
             else
               echo "should_build=true" >> "$GITHUB_OUTPUT"
               echo "Release $TAG is missing one or both architecture DMGs. Building and uploading."
@@ -120,7 +126,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Sync version in updater.py and POS 80C.spec
+      - name: Sync version and build commit in updater.py and POS 80C.spec
         env:
           TARGET_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -138,6 +144,14 @@ jobs:
           )
           if count != 1:
               raise SystemExit("Failed to update CURRENT_VERSION in updater.py")
+          new_text, count = re.subn(
+              r"""(BUILD_COMMIT\s*=\s*["\x27])([^"\x27]+)(["\x27])""",
+              rf"\g<1>{os.environ['GITHUB_SHA']}\g<3>",
+              new_text,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Failed to update BUILD_COMMIT in updater.py")
           p.write_text(new_text, encoding="utf-8")
 
           spec = pathlib.Path("POS 80C.spec")
@@ -207,3 +221,14 @@ jobs:
               --title "POS 80C ${TAG}" \
               --generate-notes
           fi
+          gh release view "$TAG" --json body --jq .body > current_notes.md
+          python3 - <<'PY'
+          import os, pathlib, re
+          text = pathlib.Path("current_notes.md").read_text(encoding="utf-8")
+          text = re.sub(r"(?im)^Build commit:\s*[0-9a-f]{7,40}\s*$\n?", "", text).strip()
+          pathlib.Path("release_notes.md").write_text(
+              text + "\n\nBuild commit: " + os.environ["GITHUB_SHA"] + "\n",
+              encoding="utf-8",
+          )
+          PY
+          gh release edit "$TAG" --notes-file release_notes.md

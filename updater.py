@@ -18,6 +18,7 @@ import urllib.request
 from printer_driver import load_config
 
 CURRENT_VERSION = "1.0.9"
+BUILD_COMMIT = "source"
 DEFAULT_REPO = "earsokchan/Develop-printer"
 API_URL = "https://api.github.com/repos/{repo}/releases/latest"
 
@@ -25,6 +26,11 @@ API_URL = "https://api.github.com/repos/{repo}/releases/latest"
 def _version_tuple(v: str):
     nums = re.findall(r"\d+", str(v or ""))
     return tuple(int(n) for n in nums[:3]) or (0, 0, 0)
+
+
+def _release_build_commit(notes: str) -> str:
+    match = re.search(r"(?im)^Build commit:\s*([0-9a-f]{7,40})\s*$", str(notes or ""))
+    return match.group(1).lower() if match else ""
 
 
 def _is_valid_repo(repo: str) -> bool:
@@ -198,11 +204,25 @@ def check_update(repo: str = None) -> dict:
         if _url_exists(fallback_url):
             download_url = fallback_url
 
-    available = _version_tuple(latest) > _version_tuple(CURRENT_VERSION)
+    latest_build_commit = _release_build_commit(notes)
+    current_build_commit = str(BUILD_COMMIT or "source").strip().lower()
+    version_available = _version_tuple(latest) > _version_tuple(CURRENT_VERSION)
+    build_available = bool(
+        latest_build_commit
+        and latest_build_commit != current_build_commit
+        and current_build_commit != "source"
+    )
+    # Source builds and older apps have no embedded commit. Treat a release
+    # commit marker as newer so a source build can update to the latest build.
+    if current_build_commit == "source" and latest_build_commit:
+        build_available = True
+    available = version_available or build_available
     return {
         "ok": True,
         "update_available": available,
         "current_version": CURRENT_VERSION,
+        "current_build_commit": current_build_commit,
+        "latest_build_commit": latest_build_commit,
         "latest_version": latest,
         "release_name": str(data.get("name") or latest),
         "notes": notes,
