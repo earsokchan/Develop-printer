@@ -129,10 +129,12 @@ jobs:
       - name: Sync version and build commit in updater.py and POS 80C.spec
         env:
           TARGET_VERSION: ${{ needs.prepare.outputs.version }}
+          TARGET_COMMIT: ${{ github.sha }}
         run: |
           python3 -c '
           import os, pathlib, platform, re
           ver = os.environ["TARGET_VERSION"]
+          commit = os.environ["TARGET_COMMIT"]
 
           p = pathlib.Path("updater.py")
           text = p.read_text(encoding="utf-8")
@@ -146,7 +148,7 @@ jobs:
               raise SystemExit("Failed to update CURRENT_VERSION in updater.py")
           new_text, count = re.subn(
               r"""(BUILD_COMMIT\s*=\s*["\x27])([^"\x27]+)(["\x27])""",
-              rf"\g<1>{os.environ['GITHUB_SHA']}\g<3>",
+              rf"\g<1>{commit}\g<3>",
               new_text,
               count=1,
           )
