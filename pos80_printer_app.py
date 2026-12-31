@@ -247,9 +247,11 @@ class PrinterApi:
 
 def main():
     api = PrinterApi()
+    web_cache_key = f"{updater.CURRENT_VERSION}-{updater.BUILD_COMMIT}"
+    web_url = os.path.join(WEB_DIR, "index.html") + "?v=" + web_cache_key
     window = webview.create_window(
         "POS 80C",
-        url=os.path.join(WEB_DIR, "index.html"),
+        url=web_url,
         js_api=api,
         width=1100,
         height=780,
