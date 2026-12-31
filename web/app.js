@@ -98,23 +98,40 @@ function updateReceiptPreview() {
   if (widthLabel) widthLabel.textContent = is58 ? '58 mm compact roll' : '80 mm thermal roll';
 }
 
-function renderUsbPorts(devices, keepPort) {
+function renderUsbPorts(devices, keepPort, keepDeviceId) {
   const select = $('usbPort');
+  const prevPort = select.value;
+  const prevDeviceId = (select.options[select.selectedIndex] && select.options[select.selectedIndex].dataset.deviceId) || '';
   select.innerHTML = '';
-  devices.forEach(d => {
+  (devices || []).forEach(d => {
     const opt = document.createElement('option');
     opt.value = d.port;
     opt.dataset.vid = d.vendor_id || '';
     opt.dataset.pid = d.product_id || '';
     opt.dataset.name = d.name || '';
+    opt.dataset.deviceId = d.device_id || '';
+    opt.dataset.locationId = d.location_id || '';
     const suffix = (d.vendor_id && d.product_id) ? ` (${d.vendor_id}:${d.product_id})` : '';
     opt.textContent = `${d.port} - ${d.name}${suffix}`;
     select.appendChild(opt);
   });
-  if (keepPort) {
+  // Prefer current user selection, then saved config (device id / port).
+  const wantDeviceId = prevDeviceId || keepDeviceId || '';
+  const wantPort = prevPort || keepPort || '';
+  let matched = false;
+  if (wantDeviceId) {
     for (const o of select.options) {
-      if (o.value === keepPort) { select.value = keepPort; break; }
+      if (o.dataset.deviceId && o.dataset.deviceId === wantDeviceId) { select.value = o.value; matched = true; break; }
     }
+  }
+  if (!matched && wantPort) {
+    for (const o of select.options) {
+      if (o.value === wantPort) { select.value = wantPort; matched = true; break; }
+    }
+  }
+  // If nothing matched and there is a real device (not USBxx), prefer USB1
+  if (!matched && select.options.length && select.options[0].value !== 'USBxx') {
+    select.value = select.options[0].value;
   }
   applyUsbSelection();
 }
@@ -123,19 +140,22 @@ function applyUsbSelection() {
   const sel = $('usbPort');
   const opt = sel.options[sel.selectedIndex];
   if (!opt) return;
-  $('usbDeviceName').textContent = opt.dataset.name || 'USB Device';
-  $('usbDevicePill').classList.toggle('connected', opt.value !== 'USBxx');
-  if (opt.dataset.vid) $('usbVid').value = opt.dataset.vid;
-  if (opt.dataset.pid) $('usbPid').value = opt.dataset.pid;
+  const hasDevice = opt.value !== 'USBxx';
+  $('usbDeviceName').textContent = hasDevice ? (opt.dataset.name || 'USB Device') : 'No USB printer detected';
+  $('usbDevicePill').classList.toggle('connected', hasDevice);
+  if (opt.dataset.vid) $('usbVid').value = opt.dataset.vid; else if (!hasDevice) $('usbVid').value = '';
+  if (opt.dataset.pid) $('usbPid').value = opt.dataset.pid; else if (!hasDevice) $('usbPid').value = '';
   updateModeBadge();
 }
 
 function collectConfig() {
+  const usbOpt = $('usbPort').options[$('usbPort').selectedIndex];
   return {
     connection_type: currentMode,
     network_ip: $('netIp').value.trim(),
     network_port: parseInt($('netPort').value || '9100', 10),
     usb_port: $('usbPort').value || 'USBxx',
+    usb_device_id: (usbOpt && usbOpt.dataset.deviceId) || '',
     usb_vendor_id: $('usbVid').value.trim(),
     usb_product_id: $('usbPid').value.trim(),
     usb_in_ep: $('usbInEp').value.trim() || '0x81',
@@ -162,38 +182,58 @@ function applyConfig(c) {
   $('charsPerLine').value = c.chars_per_line || 48;
   setMode(c.connection_type || 'usb');
   updateReceiptPreview();
+  // store desired device id for refreshPorts to match
+  window.__wantUsbDeviceId = c.usb_device_id || '';
   return c.usb_port || 'USBxx';
 }
 
-async function refreshPorts() {
+let _lastUsbSignature = '';
+
+function _usbSignature(devices) {
+  return (devices || []).map(d => [d.port, d.vendor_id, d.product_id, d.device_id, d.name].join('|')).join('||');
+}
+
+async function refreshPorts(opts = {}) {
+  const silent = !!opts.silent;
   try {
     const data = await callApi('get_ports');
-    renderUsbPorts(data.usb, $('usbPort').value);
+    const usb = data.usb || [];
+    const sig = _usbSignature(usb);
+    const changed = sig !== _lastUsbSignature;
+    if (changed || !silent) {
+      renderUsbPorts(usb, $('usbPort').value, window.__wantUsbDeviceId || '');
+      if (changed && _lastUsbSignature !== '') {
+        const real = usb.filter(d => d.port !== 'USBxx');
+        if (real.length) log(`USB ports updated: ${real.map(d => d.port).join(', ')}`, 'ok');
+        else log('USB ports updated: no USB device detected (USBxx)', 'error');
+      }
+      _lastUsbSignature = sig;
+    }
     const prevSerial = $('serialPort').value;
     $('serialPort').innerHTML = '';
-    data.serial.forEach(p => {
+    (data.serial || []).forEach(p => {
       const o = document.createElement('option');
       o.value = p;
       o.textContent = p;
       $('serialPort').appendChild(o);
     });
-    if (prevSerial && data.serial.includes(prevSerial)) $('serialPort').value = prevSerial;
-    else if (data.serial.length) $('serialPort').value = data.serial[0];
+    if (prevSerial && (data.serial || []).includes(prevSerial)) $('serialPort').value = prevSerial;
+    else if ((data.serial || []).length) $('serialPort').value = data.serial[0];
 
     const prevCups = $('cupsPrinter').value;
     $('cupsPrinter').innerHTML = '';
-    data.cups.forEach(p => {
+    (data.cups || []).forEach(p => {
       const o = document.createElement('option');
       o.value = p;
       o.textContent = p;
       $('cupsPrinter').appendChild(o);
     });
-    if (prevCups && data.cups.includes(prevCups)) $('cupsPrinter').value = prevCups;
-    else if (data.cups.length) $('cupsPrinter').value = data.cups[0];
+    if (prevCups && (data.cups || []).includes(prevCups)) $('cupsPrinter').value = prevCups;
+    else if ((data.cups || []).length) $('cupsPrinter').value = data.cups[0];
 
     updateModeBadge();
   } catch (e) {
-    log('Port refresh error: ' + e.message, 'error');
+    if (!silent) log('Port refresh error: ' + e.message, 'error');
   }
 }
 
@@ -545,8 +585,11 @@ async function init() {
     const data = await callApi('get_config');
     const keep = applyConfig(data.config);
     $('updateRepo').value = data.config.update_repo || 'earsokchan/Develop-printer';
-    await refreshPorts();
-    if (keep && keep !== 'USBxx') $('usbPort').value = keep;
+    await refreshPorts({ silent: false });
+    // Re-apply saved port/device after first real port scan
+    if (window.__wantUsbDeviceId || (keep && keep !== 'USBxx')) {
+      renderUsbPortsFromCurrent(keep, window.__wantUsbDeviceId || '');
+    }
     applyUsbSelection();
 
     const ver = await callApi('get_version');
@@ -560,12 +603,31 @@ async function init() {
     log('POS 80C v' + vText + ' ready. Select a USB port and save configuration.', 'ok');
     checkForUpdates(true);
     setInterval(() => checkForUpdates(true), AUTO_CHECK_INTERVAL_MS);
+    // Real-time USB port monitoring (offline). Polling keeps UI accurate when devices are plugged/unplugged.
+    setInterval(() => refreshPorts({ silent: true }), 2000);
     window.addEventListener('focus', () => {
+      refreshPorts({ silent: true });
       if (Date.now() - lastUpdateCheckAt >= FOCUS_CHECK_COOLDOWN_MS) checkForUpdates(true);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshPorts({ silent: true });
     });
   } catch (e) {
     log('Init error: ' + e.message, 'error');
   }
+}
+
+function renderUsbPortsFromCurrent(keepPort, keepDeviceId) {
+  const sel = $('usbPort');
+  const devices = Array.from(sel.options).map(o => ({
+    port: o.value,
+    name: o.dataset.name || '',
+    vendor_id: o.dataset.vid || '',
+    product_id: o.dataset.pid || '',
+    device_id: o.dataset.deviceId || '',
+    location_id: o.dataset.locationId || '',
+  }));
+  renderUsbPorts(devices, keepPort, keepDeviceId);
 }
 
 updateReceiptPreview();

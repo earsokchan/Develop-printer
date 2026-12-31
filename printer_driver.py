@@ -17,6 +17,7 @@ DEFAULT_CONFIG = {
     "usb_product_id": "",
     "usb_in_ep": "0x81",
     "usb_out_ep": "0x03",
+    "usb_device_id": "",
     "serial_port": "/dev/tty.usbserial-0001",
     "serial_baudrate": 9600,
     "cups_printer_name": "",
@@ -69,6 +70,26 @@ def _normalize_hex_id(value: str) -> str:
     # decimal
     if re.fullmatch(r"\d+", s):
         return hex(int(s))
+    return s
+
+
+def _normalize_location_id(value: str) -> str:
+    """Normalize macOS USB location IDs (e.g. '0x02200000', '0x02200000 / 2')."""
+    if value is None:
+        return ""
+    s = str(value).strip()
+    if not s:
+        return ""
+    m = re.search(r"0x([0-9a-fA-F]+)", s)
+    if m:
+        return "0x" + m.group(1).lower()
+    if re.fullmatch(r"[0-9a-fA-F]+", s):
+        return "0x" + s.lower()
+    if re.fullmatch(r"\d+", s):
+        try:
+            return hex(int(s))
+        except Exception:
+            return s
     return s
 
 
@@ -179,9 +200,44 @@ class PrinterDriver:
         elif ctype == "usb":
             vendor_raw = self.config.get("usb_vendor_id", "")
             product_raw = self.config.get("usb_product_id", "")
+            port = str(self.config.get("usb_port", "USBxx") or "USBxx").strip()
+            device_id = str(self.config.get("usb_device_id", "") or "").strip()
+
+            # Resolve by selected USB port/device_id in real time (offline, via system_profiler/pyusb list).
+            if (not str(vendor_raw).strip() or not str(product_raw).strip() or port not in ("", "USBxx") or device_id):
+                detected = list_usb_printer_ports()
+                selected = None
+                for d in detected:
+                    if device_id and d.get("device_id") == device_id:
+                        selected = d
+                        break
+                if selected is None and port and port != "USBxx":
+                    for d in detected:
+                        if d.get("port") == port:
+                            selected = d
+                            break
+                # Fallback: match by VID/PID if provided
+                if selected is None and str(vendor_raw).strip() and str(product_raw).strip():
+                    nv = _normalize_hex_id(vendor_raw)
+                    np = _normalize_hex_id(product_raw)
+                    for d in detected:
+                        if d.get("vendor_id") == nv and d.get("product_id") == np:
+                            selected = d
+                            break
+                if selected and str(selected.get("port")) != "USBxx":
+                    vendor_raw = vendor_raw or selected.get("vendor_id", "")
+                    product_raw = product_raw or selected.get("product_id", "")
+                    # Keep config aligned with actual selected device
+                    self.config["usb_port"] = selected.get("port", port)
+                    self.config["usb_device_id"] = selected.get("device_id", device_id)
+                    if selected.get("vendor_id"):
+                        self.config["usb_vendor_id"] = selected.get("vendor_id")
+                    if selected.get("product_id"):
+                        self.config["usb_product_id"] = selected.get("product_id")
+
             if not str(vendor_raw).strip() or not str(product_raw).strip():
                 raise RuntimeError(
-                    "USB VID/PID not set. Select a detected USB port (USB1/USB2...) or enter VID/PID manually."
+                    "No USB printer selected. Connect the printer, click Refresh, select USB1/USB2..., then Save."
                 )
             vendor = _parse_int(str(vendor_raw))
             product = _parse_int(str(product_raw))
@@ -483,7 +539,7 @@ def _walk_usb_items(items, out):
                     "name": name,
                     "vendor_id": _normalize_hex_id(vid),
                     "product_id": _normalize_hex_id(pid),
-                    "location_id": str(location_id),
+                    "location_id": _normalize_location_id(location_id),
                     "serial_num": str(serial_num),
                 }
             )
@@ -492,14 +548,37 @@ def _walk_usb_items(items, out):
                 _walk_usb_items(it[key], out)
 
 
+def _usb_device_id(d: dict) -> str:
+    """Stable ID for a detected USB device so port selection survives list reordering."""
+    loc = _normalize_location_id(d.get("location_id", ""))
+    vid = _normalize_hex_id(d.get("vendor_id", ""))
+    pid = _normalize_hex_id(d.get("product_id", ""))
+    serial = str(d.get("serial_num") or "").strip().lower()
+    if loc:
+        return f"loc:{loc}"
+    if serial:
+        return f"ser:{serial}|{vid}|{pid}"
+    name = str(d.get("name") or "").strip().lower()
+    return f"dev:{vid}|{pid}|{name}"
+
+
+def _is_probable_printer_device(d: dict) -> bool:
+    name = str(d.get("name") or "").lower()
+    keywords = [
+        "print", "pos", "receipt", "thermal", "escpos", "esc/pos",
+        "xprinter", "zijiang", "sprt", "bixolon", "epson", "star", "rongta",
+    ]
+    return any(kw in name for kw in keywords)
+
+
 def list_usb_printer_ports() -> list:
     """
-    Return USB ports in Windows-driver style: USB1, USB2, ...
-    If no USB device is detected, returns a placeholder USBxx entry.
+    Return USB ports as USB1, USB2, ... for each detected USB device.
+    If no USB device is detected, returns a single USBxx placeholder.
     """
     devices = []
 
-    # macOS: system_profiler
+    # macOS: system_profiler (works offline, no libusb dependency)
     if platform.system() == "Darwin":
         try:
             proc = subprocess.run(
@@ -523,42 +602,52 @@ def list_usb_printer_ports() -> list:
     if not devices:
         try:
             import usb.core  # type: ignore
+            import usb.util  # type: ignore
 
             for dev in usb.core.find(find_all=True):
                 try:
                     name = usb.util.get_string(dev, dev.iProduct) or "USB Device"
                 except Exception:
                     name = "USB Device"
+                try:
+                    serial_num = usb.util.get_string(dev, dev.iSerialNumber) or ""
+                except Exception:
+                    serial_num = ""
+                try:
+                    location_id = hex(int(getattr(dev, "bus", 0)) << 24 | int(getattr(dev, "address", 0)))
+                except Exception:
+                    location_id = ""
                 devices.append(
                     {
                         "name": name,
                         "vendor_id": hex(int(dev.idVendor)),
                         "product_id": hex(int(dev.idProduct)),
-                        "location_id": "",
-                        "serial_num": "",
+                        "location_id": location_id,
+                        "serial_num": str(serial_num),
                     }
                 )
         except Exception:
             pass
 
-    # De-duplicate by vid/pid/location/name
+    # De-duplicate by stable device id
     seen = set()
     uniq = []
     for d in devices:
-        key = (d.get("vendor_id"), d.get("product_id"), d.get("location_id"), d.get("name"))
+        d["location_id"] = _normalize_location_id(d.get("location_id", ""))
+        d["vendor_id"] = _normalize_hex_id(d.get("vendor_id", ""))
+        d["product_id"] = _normalize_hex_id(d.get("product_id", ""))
+        d["device_id"] = _usb_device_id(d)
+        key = d["device_id"]
         if key in seen:
             continue
         seen.add(key)
         uniq.append(d)
 
-    # Prioritize likely printer/POS devices by name
+    # Prioritize likely printer/POS devices by name but keep all detected devices.
     def score(d):
         name = (d.get("name") or "").lower()
-        s = 0
-        for kw in ["print", "pos", "receipt", "thermal", "epson", "xprinter", "zijiang", "sprt", "bixolon"]:
-            if kw in name:
-                s -= 10
-        return (s, name)
+        s = 0 if _is_probable_printer_device(d) else 10
+        return (s, name, d.get("vendor_id", ""), d.get("product_id", ""), d.get("location_id", ""))
 
     uniq.sort(key=score)
 
@@ -566,17 +655,20 @@ def list_usb_printer_ports() -> list:
     for i, d in enumerate(uniq, start=1):
         d2 = dict(d)
         d2["port"] = f"USB{i}"
+        d2["kind"] = "printer" if _is_probable_printer_device(d) else "usb"
         ports.append(d2)
 
     if not ports:
         ports = [
             {
                 "port": "USBxx",
-                "name": "No USB printer detected (connect POS80C USB cable and refresh)",
+                "name": "No USB device detected (connect printer USB cable and refresh)",
                 "vendor_id": "",
                 "product_id": "",
                 "location_id": "",
                 "serial_num": "",
+                "device_id": "",
+                "kind": "none",
             }
         ]
     return ports
