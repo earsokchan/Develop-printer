@@ -19,6 +19,7 @@ from printer_driver import load_config
 
 CURRENT_VERSION = "1.0.9"
 BUILD_COMMIT = "source"
+UPDATE_CHANNEL = "stable"
 DEFAULT_REPO = "earsokchan/Develop-printer"
 API_URL = "https://api.github.com/repos/{repo}/releases/latest"
 
@@ -223,6 +224,7 @@ def check_update(repo: str = None) -> dict:
         "current_version": CURRENT_VERSION,
         "current_build_commit": current_build_commit,
         "latest_build_commit": latest_build_commit,
+        "update_channel": UPDATE_CHANNEL,
         "latest_version": latest,
         "release_name": str(data.get("name") or latest),
         "notes": notes,

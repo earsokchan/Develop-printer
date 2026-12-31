@@ -210,6 +210,7 @@ class PrinterApi:
         return {
             "ok": True,
             "version": updater.CURRENT_VERSION,
+            "update_channel": updater.UPDATE_CHANNEL,
             "repo": updater.get_update_repo(),
             "copyright": "© 2026 @earsokchan",
             "website": "https://www.earsokchan.dev",
