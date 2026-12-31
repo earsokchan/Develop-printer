@@ -154,6 +154,17 @@ function labelConfig() {
   };
 }
 
+async function refreshTscDriverStatus(targetId = 'labelTscStatus') {
+  try {
+    const s = await callApi('get_tsc_driver_status');
+    $(targetId).textContent = s.installed
+      ? `CUPS raw queue "${s.printer_name}" is installed (${s.device_uri || 'existing queue'}).`
+      : 'CUPS raw queue not installed. Use Install TTP-244 Driver for USB/Network setup.';
+  } catch (e) {
+    $(targetId).textContent = 'Could not check CUPS setup: ' + e.message;
+  }
+}
+
 async function callApi(name, ...args) {
   if (!window.pywebview || !window.pywebview.api) throw new Error('App bridge not ready');
   const data = await window.pywebview.api[name](...args);
@@ -375,6 +386,7 @@ document.querySelectorAll('.nav').forEach(btn => {
     const titles = {
       setup: ['Printer Setup', 'Configure how your Mac connects to the POS-80C printer'],
       driver: ['Driver Installer', 'Install the POS 80C macOS CUPS driver, PPD, and backend'],
+      'tsc-setup': ['TSC Label Setup', 'Install a native macOS CUPS raw queue for TSC TTP-244'],
       print: ['Print & Test', 'Run quick actions, preview receipts, and print custom text or images'],
       label: ['TSC Label Designer', 'Create and print TTP-244 TSPL labels with text, barcode, QR, and image objects'],
       updates: ['Updates', 'Check for new versions and view app information']
@@ -384,6 +396,8 @@ document.querySelectorAll('.nav').forEach(btn => {
     if (view === 'driver') refreshDriverStatus();
     if (view === 'print') updateReceiptPreview();
     if (view === 'label') renderLabelCanvas();
+    if (view === 'label') refreshTscDriverStatus();
+    if (view === 'tsc-setup') refreshTscDriverStatus('labelTscStatusSetup');
   });
 });
 
@@ -488,6 +502,27 @@ $('labelPreview').addEventListener('click', async () => {
     log('TSPL preview generated (' + data.message.length + ' bytes)', 'ok');
     toast('TSPL preview generated.', 'ok');
   } catch (e) { toast(e.message, 'error'); }
+});
+$('installTscDriver').addEventListener('click', async () => {
+  try {
+    const data = await callApi('install_tsc_driver', labelConfig());
+    log(data.message, 'ok'); toast(data.message, 'ok');
+    await refreshTscDriverStatus();
+  } catch (e) {
+    log(e.message, 'error'); toast(e.message, 'error');
+  }
+});
+$('installTscDriverSetup').addEventListener('click', async () => {
+  try {
+    const data = await callApi('install_tsc_driver', labelConfig());
+    log(data.message, 'ok'); toast(data.message, 'ok');
+    await refreshTscDriverStatus('labelTscStatusSetup');
+  } catch (e) {
+    log(e.message, 'error'); toast(e.message, 'error');
+  }
+});
+$('openTscSystemPrinters').addEventListener('click', async () => {
+  try { await callApi('open_system_printers'); } catch (e) { toast(e.message, 'error'); }
 });
 
 // Driver Installer

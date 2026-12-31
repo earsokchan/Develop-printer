@@ -32,6 +32,10 @@
         <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         <span>Driver Installer</span>
       </button>
+      <button class="nav" data-view="tsc-setup" type="button">
+        <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6M7 16h8"/></svg>
+        <span>TSC Label Setup</span>
+      </button>
       <button class="nav" data-view="print" type="button">
         <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
         <span>Print &amp; Test</span>
@@ -263,6 +267,26 @@
         </div>
       </section>
 
+      <!-- TSC TTP-244 SETUP -->
+      <section class="view" id="view-tsc-setup">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>TSC TTP-244 Label Printer Setup</h2>
+              <p>Install a native macOS CUPS raw queue for TTP-244 USB or Network printing</p>
+            </div>
+          </div>
+          <div class="info-note">
+            <span>Direct USB and Network label printing in the TSC Label Designer uses native TSPL and does not require this CUPS queue. Install Driver is for macOS apps and CUPS/System Settings printing.</span>
+          </div>
+          <div class="card-footer">
+            <button class="btn primary" id="installTscDriverSetup" type="button">Install TTP-244 Driver</button>
+            <button class="btn secondary" id="openTscSystemPrinters" type="button">Open Printers &amp; Scanners</button>
+          </div>
+          <div class="info-note"><span id="labelTscStatusSetup">Checking TTP-244 CUPS setup…</span></div>
+        </div>
+      </section>
+
       <!-- DRIVER INSTALLER VIEW -->
       <section class="view" id="view-driver">
         <div class="driver-banner" id="driverBanner">
@@ -356,7 +380,9 @@
             <div class="card-footer">
               <button class="btn primary" id="labelPrint" type="button">Print Label</button>
               <button class="btn secondary" id="labelPreview" type="button">Preview TSPL</button>
+              <button class="btn secondary" id="installTscDriver" type="button">Install TTP-244 Driver</button>
             </div>
+            <div class="info-note"><span id="labelTscStatus">Checking TTP-244 CUPS setup…</span></div>
           </div>
           <div class="card preview-card">
             <div class="card-head"><div><h2>Label Preview</h2><p id="labelPreviewSize">50 × 30 mm</p></div></div>

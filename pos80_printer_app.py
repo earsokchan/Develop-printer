@@ -31,6 +31,7 @@ import webview  # noqa: E402
 import driver_installer  # noqa: E402
 import updater  # noqa: E402
 import tsc_label_driver  # noqa: E402
+import tsc_driver_installer  # noqa: E402
 from printer_driver import (  # noqa: E402
     PrinterDriver,
     load_config,
@@ -128,6 +129,24 @@ class PrinterApi:
             return {"ok": True, "message": message}
         except Exception as e:
             return {"ok": False, "error": str(e) or type(e).__name__}
+
+    def get_tsc_driver_status(self) -> dict:
+        try:
+            return tsc_driver_installer.get_status()
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def install_tsc_driver(self, config: dict) -> dict:
+        try:
+            return tsc_driver_installer.install_driver(config or {})
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def uninstall_tsc_driver(self) -> dict:
+        try:
+            return tsc_driver_installer.uninstall_driver()
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
 
     def pick_image(self) -> dict:
         if self._window is None:

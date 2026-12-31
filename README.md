@@ -18,6 +18,7 @@ A native macOS desktop utility (PyWebView / WKWebView) for configuring, installi
 - **Built-in macOS Driver Installer** — installs the Xprinter PPD, ESC/POS raster filters (`x86_64` & `arm64`), and a custom `pos80c://` CUPS backend, registering **POS 80C** so any macOS app can print to it.
 - **Print & Test Workspace** — one-click Test Page, Cut Paper, Cash Drawer kick pulse, Image printing (`PNG`, `JPG`, `BMP`, `GIF`), custom receipt text editor, toggle switches for cut/drawer actions, and a live `80 mm` / `58 mm` serrated thermal receipt preview.
 - **TSC TTP-244 Label Designer** — native macOS TSPL label editor with text, Code 128 barcode, QR, and image objects; drag-positioned preview; USB, Network TCP/IP, and CUPS raw-queue printing. The existing POS-80C receipt workflow remains unchanged.
+- **TSC Label Setup** — native macOS CUPS raw-queue installer for TTP-244 USB/Network, with an Open Printers & Scanners action. The Windows `tsc_driver.exe` is not run on macOS.
 - **Architecture-Safe Auto Updates** — checks GitHub Releases automatically, downloads the DMG matching your Mac's CPU architecture (`arm64` or `x86_64`), verifies the binary with `lipo -archs` before replacing the app, and relaunches cleanly.
 
 ---
